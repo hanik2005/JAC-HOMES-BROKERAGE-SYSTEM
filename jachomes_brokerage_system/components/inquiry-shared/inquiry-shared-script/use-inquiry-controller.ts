@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import Swal from 'sweetalert2';
-import { apiErrorMessage } from '@/api_func_js/common.js';
-import { getSession, signIn, signOut } from '@/api_func_js/login.js';
-import { getInquiries, updateInquiry } from '@/api_func_js/inquiry.js';
-import { statusLabels, type Agent, type Inquiry, type StaffUser } from './types';
+import { apiErrorMessage } from '@/api_func_js/common';
+import { getSession, signIn, signOut } from '@/api_func_js/login';
+import { getInquiries, reviewInquiry as submitInquiryReview, updateInquiry } from '@/api_func_js/inquiry';
+import { canCreateInquiry, statusLabels, type Agent, type Inquiry, type StaffUser } from './types';
 
 export default function useInquiryController() {
   const [user, setUser] = useState<StaffUser | null>(null);
@@ -45,7 +45,11 @@ export default function useInquiryController() {
       .then((result: { user: StaffUser | null }) => {
         if (!active) return;
         setUser(result.user);
-        if (result.user) void loadInquiries();
+        if (result.user && canCreateInquiry(result.user.role)) {
+          void loadInquiries();
+        } else if (result.user) {
+          setSessionMessage('Accounting Officer accounts are for voucher work. Inquiry access is for the Administrator and Sales Agent roles.');
+        }
       })
       .catch((error: unknown) => {
         const status = (error as { response?: { status?: number } })?.response?.status;
@@ -66,9 +70,15 @@ export default function useInquiryController() {
       inquiry.buyer_name,
       inquiry.email,
       inquiry.phone_number,
+      inquiry.facebook_name || '',
       inquiry.property_name || '',
+      inquiry.seller_property_type || '',
+      inquiry.seller_property_location || '',
+      inquiry.property_owner_name || '',
       inquiry.inquiry_type,
+      inquiry.inquiry_kind,
       inquiry.assigned_agent_name || '',
+      inquiry.created_by_name,
     ].join(' ').toLowerCase().includes(query));
   }, [inquiries, search]);
 
@@ -78,7 +88,10 @@ export default function useInquiryController() {
     setSigningIn(true);
     setSessionMessage('');
     try {
-      const result = await signIn(values.get('identity'), values.get('password'));
+      const result = await signIn(
+        String(values.get('identity') || ''),
+        String(values.get('password') || ''),
+      );
       if (!result.success || !result.user) {
         setSessionMessage(result.message || 'The sign-in details are not valid.');
         return;
@@ -142,6 +155,62 @@ export default function useInquiryController() {
     if (result.isConfirmed) await saveInquiry(inquiry, { status });
   };
 
+  const reviewLead = async (inquiry: Inquiry, decision: 'approved' | 'rejected') => {
+    let rejectionReason = '';
+    if (decision === 'rejected') {
+      const result = await Swal.fire({
+        title: 'Reject this inquiry?',
+        input: 'textarea',
+        inputLabel: 'Reason for rejection',
+        inputPlaceholder: 'Explain why this inquiry is being rejected.',
+        inputAttributes: { maxlength: '1000', 'aria-label': 'Reason for rejection' },
+        inputValidator: (value) => value.trim() ? undefined : 'Enter a reason before rejecting this inquiry.',
+        showCancelButton: true,
+        confirmButtonText: 'Reject inquiry',
+        cancelButtonText: 'Keep pending',
+        confirmButtonColor: '#a84d42',
+      });
+      if (!result.isConfirmed || typeof result.value !== 'string') return;
+      rejectionReason = result.value.trim();
+    } else {
+      const result = await Swal.fire({
+        title: 'Approve this inquiry?',
+        text: 'The inquiry will move into the sales workflow.',
+        icon: 'question',
+        showCancelButton: true,
+        confirmButtonText: 'Approve inquiry',
+        cancelButtonText: 'Keep pending',
+        confirmButtonColor: '#557d1b',
+      });
+      if (!result.isConfirmed) return;
+    }
+
+    try {
+      await submitInquiryReview({
+        inquiryId: inquiry.client_inquiry_id,
+        decision,
+        rejectionReason,
+      });
+      setSelectedInquiry(null);
+      await loadInquiries();
+      await Swal.fire({
+        icon: 'success',
+        title: decision === 'approved' ? 'Inquiry approved' : 'Inquiry rejected',
+        text: decision === 'approved'
+          ? 'The inquiry is now available in the sales workflow.'
+          : 'The review decision and reason have been recorded.',
+        confirmButtonColor: '#557d1b',
+      });
+    } catch (error) {
+      await Swal.fire({
+        icon: 'error',
+        title: 'Could not review inquiry',
+        text: apiErrorMessage(error, 'The inquiry may already have been reviewed. Refresh and try again.'),
+        confirmButtonColor: '#557d1b',
+      });
+    }
+  };
+
   return {
     user,
     sessionReady,
@@ -160,5 +229,6 @@ export default function useInquiryController() {
     handleSignOut,
     saveInquiry,
     confirmStatusChange,
+    reviewLead,
   };
 }

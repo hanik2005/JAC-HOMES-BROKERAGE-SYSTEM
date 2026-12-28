@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import Image from 'next/image';
 import Swal from 'sweetalert2';
-import { apiErrorMessage } from '@/api_func_js/common.js';
-import { createInquiry } from '@/api_func_js/inquiry.js';
-import { getPublicProperties } from '@/api_func_js/properties.js';
+import { apiErrorMessage } from '@/api_func_js/common';
+import { createPublicInquiry } from '@/api_func_js/inquiry';
+import { getPublicProperties } from '@/api_func_js/properties';
 
 type Property = {
   id: number | string;
@@ -167,6 +167,8 @@ export default function PublicSite() {
   const [beds, setBeds] = useState('');
   const [interest, setInterest] = useState('');
   const [inquiryPurpose, setInquiryPurpose] = useState<'inquiry' | 'viewing'>('inquiry');
+  const [inquiryKind, setInquiryKind] = useState<'buyer' | 'seller'>('buyer');
+  const [propertyOwnerType, setPropertyOwnerType] = useState<'developer' | 'individual'>('individual');
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
   const [inquiryProperty, setInquiryProperty] = useState<Property | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -216,6 +218,7 @@ export default function PublicSite() {
   };
 
   const startInquiry = (property?: Property, viewing = false) => {
+    setInquiryKind('buyer');
     setSelectedProperty(null);
     setInquiryProperty(property || null);
     setInquiryPurpose(viewing ? 'viewing' : 'inquiry');
@@ -238,13 +241,20 @@ export default function PublicSite() {
     const values = new FormData(form);
     setSubmitting(true);
     try {
-      await createInquiry({
+      await createPublicInquiry({
         name: values.get('name'),
         email: values.get('email'),
         phone: values.get('phone'),
+        facebookName: values.get('facebookName'),
+        inquiryKind,
         interest: values.get('interest'),
         location: values.get('location'),
         budget: values.get('budget'),
+        propertyOwnerType: values.get('propertyOwnerType'),
+        propertyOwnerName: values.get('propertyOwnerName'),
+        sellerPropertyType: values.get('sellerPropertyType'),
+        sellerPropertyLocation: values.get('sellerPropertyLocation'),
+        sellerAskingPrice: values.get('sellerAskingPrice'),
         message: values.get('message'),
         purpose: inquiryPurpose,
         preferredDate: values.get('preferredDate'),
@@ -257,10 +267,11 @@ export default function PublicSite() {
       setInquiryProperty(null);
       setInterest('');
       setInquiryPurpose('inquiry');
+      setInquiryKind('buyer');
       await Swal.fire({
         icon: 'success',
-        title: 'Inquiry received',
-        text: 'Thank you. A JAC Homes property specialist can follow up with you.',
+        title: 'Inquiry submitted for review',
+        text: 'Thank you. The JAC Homes broker will review your inquiry before the team follows up.',
         confirmButtonColor: '#557d1b',
       });
     } catch (error) {
@@ -589,7 +600,7 @@ export default function PublicSite() {
           <aside className="contact-card">
             <span className="contact-kicker">Get in touch</span>
             <h2>Let’s find your next home.</h2>
-            <p>Share your preferred location, budget and property type. A property specialist can help you explore suitable options.</p>
+            <p>{inquiryKind === 'buyer' ? 'Share your preferred location, budget and property type so our team can help you explore options.' : 'Share your property type, ownership details and location so the broker can review your listing.'}</p>
             <div className="contact-detail"><span className="contact-detail-icon">✦</span><div><b>Inquiry process</b><small>Guest inquiry · Agent follow-up · Viewing coordination</small></div></div>
             <div className="contact-detail"><span className="contact-detail-icon">⌂</span><div><b>JAC Homes Realty</b><small>Property guidance for your next step.</small></div></div>
             <p className="privacy-note"><b>Privacy</b><br />Your contact information is used to handle your property inquiry.</p>
@@ -597,11 +608,32 @@ export default function PublicSite() {
 
           <div className="inquiry-form-card">
             <div className="form-heading">
-              <span className="public-eyebrow">No buyer login required</span>
+              <span className="public-eyebrow">No login required</span>
               <h2>Tell us what you’re looking for.</h2>
-              <p>Complete the form and our team can get back to you.</p>
+              <p>{inquiryKind === 'buyer' ? 'Share what you would like to buy.' : 'Share the property details and owner information.'} The broker will review your inquiry.</p>
             </div>
-            {inquiryProperty && (
+            <div className="inquiry-kind-switch" role="group" aria-label="Inquiry type">
+              <button
+                className={inquiryKind === 'buyer' ? 'active' : ''}
+                type="button"
+                onClick={() => setInquiryKind('buyer')}
+              >
+                I want to buy or view
+              </button>
+              <button
+                className={inquiryKind === 'seller' ? 'active' : ''}
+                type="button"
+                onClick={() => {
+                  setInquiryKind('seller');
+                  setInquiryPurpose('inquiry');
+                  setInquiryProperty(null);
+                  setInterest('');
+                }}
+              >
+                I want to sell a property
+              </button>
+            </div>
+            {inquiryKind === 'buyer' && inquiryProperty && (
               <div className="selected-property-note">
                 <span>PROPERTY SELECTED</span>
                 <b>{inquiryProperty.name}</b>
@@ -622,6 +654,12 @@ export default function PublicSite() {
                 <span>CONTACT NUMBER <b>*</b></span>
                 <input className="form-control" name="phone" type="tel" required maxLength={30} placeholder="09XX XXX XXXX" />
               </label>
+              <label className="public-field">
+                <span>FACEBOOK NAME</span>
+                <input className="form-control" name="facebookName" maxLength={255} placeholder="Name shown on Facebook (optional)" />
+              </label>
+              {inquiryKind === 'buyer' && (
+                <>
               <label className="public-field">
                 <span>PROPERTY INTEREST</span>
                 <select className="form-select" name="interest" value={interest} onChange={(event) => setInterest(event.target.value)}>
@@ -647,7 +685,50 @@ export default function PublicSite() {
                   <option>₱8,000,000 and above</option>
                 </select>
               </label>
-              {inquiryPurpose === 'viewing' && (
+                </>
+              )}
+              {inquiryKind === 'seller' && (
+                <>
+                  <label className="public-field">
+                    <span>PROPERTY TYPE <b>*</b></span>
+                    <select className="form-select" name="sellerPropertyType" required>
+                      <option value="">Choose property type</option>
+                      <option>House and Lot</option>
+                      <option>Condominium</option>
+                      <option>Townhouse</option>
+                      <option>Residential Lot</option>
+                      <option>Commercial Property</option>
+                      <option>Other</option>
+                    </select>
+                  </label>
+                  <label className="public-field">
+                    <span>PROPERTY OWNER TYPE <b>*</b></span>
+                    <select
+                      className="form-select"
+                      name="propertyOwnerType"
+                      value={propertyOwnerType}
+                      onChange={(event) => setPropertyOwnerType(event.target.value as 'developer' | 'individual')}
+                      required
+                    >
+                      <option value="developer">Company / developer</option>
+                      <option value="individual">Individual / non-developer</option>
+                    </select>
+                  </label>
+                  <label className="public-field">
+                    <span>{propertyOwnerType === 'developer' ? 'COMPANY / DEVELOPER NAME' : 'PROPERTY OWNER NAME'} <b>*</b></span>
+                    <input className="form-control" name="propertyOwnerName" required maxLength={255} placeholder="Registered owner or company name" />
+                  </label>
+                  <label className="public-field">
+                    <span>PROPERTY LOCATION <b>*</b></span>
+                    <input className="form-control" name="sellerPropertyLocation" required maxLength={255} placeholder="City, barangay, or address" />
+                  </label>
+                  <label className="public-field">
+                    <span>EXPECTED SELLING PRICE</span>
+                    <input className="form-control" name="sellerAskingPrice" type="number" min="0" step="0.01" placeholder="Optional" />
+                  </label>
+                </>
+              )}
+              {inquiryKind === 'buyer' && inquiryPurpose === 'viewing' && (
                 <>
                   <label className="public-field">
                     <span>PREFERRED VIEWING DATE</span>
@@ -668,7 +749,7 @@ export default function PublicSite() {
                 <textarea className="form-control" name="message" rows={4} maxLength={4000} placeholder="Tell us about the property or details you would like to know." />
               </label>
               <div className="form-submit-row field-wide">
-                <p>Your inquiry will be saved for a JAC Homes representative to review.</p>
+                <p>Your inquiry goes to the broker for review before agent follow-up.</p>
                 <button className="public-button" type="submit" disabled={submitting}>
                   {submitting ? 'Sending inquiry…' : 'Send property inquiry'}
                 </button>

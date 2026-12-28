@@ -3,8 +3,8 @@
 import InquiryDialogHost from '@/components/inquiry-shared/inquiry-dialog-host';
 import InquirySectionLayout from '@/components/inquiry-shared/inquiry-section-layout';
 import LoginRedirect from '@/components/inquiry-shared/login-redirect';
-import useInquiryController from '@/components/inquiry-shared/use-inquiry-controller';
-import { displayDate, statusLabels, viewTitles } from '@/components/inquiry-shared/types';
+import useInquiryController from '@/components/inquiry-shared/inquiry-shared-script/use-inquiry-controller';
+import { displayDate, statusLabels, viewTitles } from '@/components/inquiry-shared/inquiry-shared-script/types';
 
 export default function ViewingsPage() {
   const page = useInquiryController();
@@ -17,7 +17,7 @@ export default function ViewingsPage() {
     return <LoginRedirect />;
   }
 
-  const viewingInquiries = page.filteredInquiries.filter((inquiry) => ['viewing_requested', 'viewing_scheduled'].includes(inquiry.inquiry_status));
+  const viewingInquiries = page.filteredInquiries.filter((inquiry) => inquiry.inquiry_kind === 'buyer' && inquiry.approval_status === 'approved' && ['viewing_requested', 'viewing_scheduled'].includes(inquiry.inquiry_status));
   const requested = viewingInquiries.filter((inquiry) => inquiry.inquiry_status === 'viewing_requested');
   const scheduled = viewingInquiries.filter((inquiry) => inquiry.inquiry_status === 'viewing_scheduled');
 
@@ -27,6 +27,7 @@ export default function ViewingsPage() {
       title={copy.title}
       description={copy.description}
       user={page.user}
+      agents={page.agents}
       message={page.sessionMessage}
       loading={page.loadingInquiries}
       onRefresh={() => void page.loadInquiries()}

@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import type { InquirySection, StaffUser } from './inquiry-shared/types';
+import { isBrokerRole, isSalesAgentRole, type InquirySection, type StaffUser } from './inquiry-shared/inquiry-shared-script/types';
 
 type InquirySidebarProps = {
   activeView: InquirySection;
@@ -12,16 +12,22 @@ type InquirySidebarProps = {
 
 const navigation: { id: InquirySection; href: string; label: string; icon: string }[] = [
   { id: 'overview', href: '/overview', label: 'Overview', icon: '⌂' },
-  { id: 'new', href: '/inquiries', label: 'New inquiries', icon: '✉' },
+  { id: 'new', href: '/inquiries', label: 'Buyer inquiries', icon: '✉' },
+  { id: 'seller-inquiries', href: '/seller-inquiries', label: 'Seller inquiries', icon: '⌂' },
   { id: 'followup', href: '/followup', label: 'Agent follow-up', icon: '↗' },
   { id: 'viewings', href: '/viewings', label: 'Viewing requests', icon: '▦' },
+  { id: 'approvals', href: '/approvals', label: 'Broker approvals', icon: '✓' },
+  { id: 'reservations', href: '/reservations', label: 'Reservations', icon: '⌂' },
+  { id: 'collaborations', href: '/collaborations', label: 'Listing partnerships', icon: '↔' },
 ];
 
-export default function InquirySidebar({
-  activeView,
-  user,
-  onSignOut,
-}: InquirySidebarProps) {
+export default function InquirySidebar({ activeView, user, onSignOut }: InquirySidebarProps) {
+  const visibleNavigation = navigation.filter((item) => {
+    if (item.id === 'approvals') return isBrokerRole(user.role);
+    if (item.id === 'collaborations') return isSalesAgentRole(user.role);
+    return true;
+  });
+
   return (
     <aside className="workspace-sidebar">
       <Link className="workspace-brand" href="/" aria-label="JAC Homes Realty public site">
@@ -31,7 +37,7 @@ export default function InquirySidebar({
 
       <span className="sidebar-label">BROKERAGE SYSTEM</span>
       <nav className="workspace-nav" aria-label="Brokerage system sections">
-        {navigation.map((item) => (
+        {visibleNavigation.map((item) => (
           <Link
             className={activeView === item.id ? 'active' : ''}
             key={item.id}
@@ -44,19 +50,10 @@ export default function InquirySidebar({
         ))}
       </nav>
 
-      <div className="workflow-card">
-        <span className="workflow-card-mark">↗</span>
-        <b>Inquiry workflow</b>
-        <span>New lead</span><i />
-        <span>Agent follow-up</span><i />
-        <span>Viewing coordination</span><i />
-        <span>Next steps</span>
-      </div>
-
       <div className="workspace-account">
         <div className="workspace-avatar">{user.name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase()}</div>
         <div className="workspace-account-copy"><b>{user.name}</b><small>{user.role}</small></div>
-        <button type="button" onClick={onSignOut} aria-label="Sign out">↪</button>
+        <button className="workspace-logout-button" type="button" onClick={onSignOut}>Logout</button>
       </div>
     </aside>
   );

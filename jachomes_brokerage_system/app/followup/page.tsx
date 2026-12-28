@@ -3,8 +3,8 @@
 import InquiryDialogHost from '@/components/inquiry-shared/inquiry-dialog-host';
 import InquirySectionLayout from '@/components/inquiry-shared/inquiry-section-layout';
 import LoginRedirect from '@/components/inquiry-shared/login-redirect';
-import useInquiryController from '@/components/inquiry-shared/use-inquiry-controller';
-import { displayDate, statusLabels, viewTitles } from '@/components/inquiry-shared/types';
+import useInquiryController from '@/components/inquiry-shared/inquiry-shared-script/use-inquiry-controller';
+import { displayDate, statusLabels, viewTitles } from '@/components/inquiry-shared/inquiry-shared-script/types';
 
 export default function FollowupPage() {
   const page = useInquiryController();
@@ -17,7 +17,7 @@ export default function FollowupPage() {
     return <LoginRedirect />;
   }
 
-  const followups = page.filteredInquiries.filter((inquiry) => inquiry.inquiry_status === 'contacted');
+  const followups = page.filteredInquiries.filter((inquiry) => inquiry.approval_status === 'approved' && inquiry.inquiry_status === 'contacted');
   const waitingForAgent = followups.filter((inquiry) => !inquiry.assigned_agent_id).length;
 
   return (
@@ -26,6 +26,7 @@ export default function FollowupPage() {
       title={copy.title}
       description={copy.description}
       user={page.user}
+      agents={page.agents}
       message={page.sessionMessage}
       loading={page.loadingInquiries}
       onRefresh={() => void page.loadInquiries()}
@@ -44,7 +45,7 @@ export default function FollowupPage() {
               <article className="followup-card" key={inquiry.client_inquiry_id}>
                 <div className="followup-card-top"><span className="followup-client-avatar">{inquiry.buyer_name.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase()}</span><span className={`inquiry-status status-${inquiry.inquiry_status}`}>{statusLabels[inquiry.inquiry_status]}</span></div>
                 <h3>{inquiry.buyer_name}</h3>
-                <p className="followup-property">{inquiry.property_name || inquiry.inquiry_type || 'General inquiry'}</p>
+                <p className="followup-property">{inquiry.inquiry_kind === 'seller' ? inquiry.seller_property_type || 'Property offered for sale' : inquiry.property_name || inquiry.inquiry_type || 'General inquiry'}</p>
                 <div className="followup-card-details"><span><b>Assigned agent</b>{inquiry.assigned_agent_name || 'Not assigned'}</span><span><b>Received</b>{displayDate(inquiry.inquiry_date)}</span></div>
                 <div className="followup-next-step"><span aria-hidden="true">↗</span><p>Contact the buyer and record whether they want to arrange a property viewing.</p></div>
                 <button className="followup-review-button" type="button" onClick={() => page.setSelectedInquiry(inquiry)}>Review conversation <span aria-hidden="true">→</span></button>

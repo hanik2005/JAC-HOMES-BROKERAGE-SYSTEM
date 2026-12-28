@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . "/common.php";
 
-class Example
+class DatabaseHealthCheck
 {
     function checkConnection()
     {
@@ -23,11 +23,11 @@ if ($_SERVER['REQUEST_METHOD'] == 'GET') {
     exit;
 }
 
-$example = new Example();
+$databaseHealth = new DatabaseHealthCheck();
 switch ($operation) {
     case 'checkConnection':
         try {
-            echo $example->checkConnection();
+            echo $databaseHealth->checkConnection();
         } catch (Throwable $e) {
             error_log('JAC Homes connection check failed: ' . $e->getMessage());
             http_response_code(503);

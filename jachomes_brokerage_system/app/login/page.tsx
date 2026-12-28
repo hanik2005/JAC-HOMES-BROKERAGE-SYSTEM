@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import StaffLogin from '@/components/inquiry-shared/staff-login';
-import useInquiryController from '@/components/inquiry-shared/use-inquiry-controller';
+import useInquiryController from '@/components/inquiry-shared/inquiry-shared-script/use-inquiry-controller';
 
 export default function LoginPage() {
   const page = useInquiryController();

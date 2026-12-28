@@ -83,4 +83,67 @@ function requireSignedIn($conn = null)
         jsonError('This staff account is no longer active. Please sign in again.', 401);
     }
 }
+
+function currentStaffRole($conn)
+{
+    startAppSession();
+    $stmt = $conn->prepare(
+        "SELECT r.role_name
+         FROM public.user_account u
+         INNER JOIN public.role r ON r.role_id = u.role_id
+         WHERE u.user_id = :userId"
+    );
+    $stmt->bindParam(':userId', $_SESSION['user_id'], PDO::PARAM_INT);
+    $stmt->execute();
+    return strtolower(trim((string) $stmt->fetchColumn()));
+}
+
+function isBrokerRoleName($roleName)
+{
+    return in_array(strtolower(trim((string) $roleName)), [
+        'administrator',
+        'admin',
+        'broker',
+        'broker administrator'
+    ], true);
+}
+
+function isSalesAgentRoleName($roleName)
+{
+    $roleName = strtolower(trim((string) $roleName));
+    return strpos($roleName, 'sales') !== false && strpos($roleName, 'agent') !== false;
+}
+
+function requireInquiryStaff($conn)
+{
+    requireSignedIn($conn);
+    $roleName = currentStaffRole($conn);
+    if (!isBrokerRoleName($roleName) && !isSalesAgentRoleName($roleName)) {
+        jsonError('This account does not have access to inquiry management.', 403);
+    }
+    return $roleName;
+}
+
+function requireBroker($conn)
+{
+    requireSignedIn($conn);
+    if (!isBrokerRoleName(currentStaffRole($conn))) {
+        jsonError('Only the broker can approve or reject inquiries.', 403);
+    }
+}
+
+function currentAgentId($conn)
+{
+    startAppSession();
+    $stmt = $conn->prepare(
+        "SELECT agent_id
+         FROM public.agent
+         WHERE user_id = :userId AND LOWER(agent_status) = 'active'
+         LIMIT 1"
+    );
+    $stmt->bindParam(':userId', $_SESSION['user_id'], PDO::PARAM_INT);
+    $stmt->execute();
+    $agentId = $stmt->fetchColumn();
+    return $agentId === false ? null : (int) $agentId;
+}
 ?>
