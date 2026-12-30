@@ -61,6 +61,13 @@
 .workspace-nav button.active .workspace-nav-icon,
 .workspace-nav a.active .workspace-nav-icon { color: #557d1b; }
 
+.workspace-nav-group { min-width: 0; }
+.workspace-nav-chevron { margin-left: auto; color: #8b9582; font-size: 15px; }
+.workspace-subnav { display: grid; gap: 2px; margin: 2px 0 7px 19px; border-left: 1px solid #dfe8d6; padding-left: 8px; }
+.workspace-subnav a { min-height: 36px; border-radius: 6px; padding: 7px 9px; color: #74806c; font-size: 10px; font-weight: 600; }
+.workspace-subnav a.active { background: #f0f5e9; color: #557d1b; }
+.workspace-subnav-empty { min-height: 38px; align-content: center; color: #879180; font-size: 10px; }
+
 .workspace-account {
   display: flex;
   align-items: center;
@@ -243,9 +250,6 @@
 
 .inquiry-status { display: inline-flex; align-items: center; border-radius: 20px; padding: 5px 8px; font-size: 7px; font-weight: 800; }
 .status-new { background: #fff4df; color: #a47422; }
-.status-contacted { background: #eaf2f6; color: #4d778a; }
-.status-viewing_requested { background: #f0eef7; color: #75649e; }
-.status-viewing_scheduled { background: #edf4e5; color: #557c1c; }
 .status-closed { background: #f0f2ee; color: #737d6c; }
 
 .table-view-button { border: 0; background: transparent; color: #557d1b; font-size: 9px; font-weight: 800; }
@@ -345,6 +349,13 @@
 .inquiry-seller-details > div { display: grid; gap: 4px; }
 .inquiry-seller-details span { color: #899382; font-size: 7px; font-weight: 800; letter-spacing: .1em; }
 .inquiry-seller-details b, .inquiry-readonly-value { color: #43533a; font-size: 10px; font-weight: 650; }
+.seller-property-offer-list { display: grid; gap: 9px; }
+.seller-property-offer-list > h3 { margin: 0; color: #3b4c32; font-size: 12px; }
+.seller-property-detail-card { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; border: 1px solid #e5eadf; border-radius: 6px; padding: 12px; background: #fafbf9; }
+.seller-property-detail-card > div { display: grid; gap: 4px; }
+.seller-property-detail-card span { color: #87917f; font-size: 8px; font-weight: 750; letter-spacing: .08em; }
+.seller-property-detail-card b { color: #394833; font-size: 10px; font-weight: 600; }
+.seller-property-detail-card .seller-property-listed { grid-column: 1 / -1; border-top: 1px solid #e8eee4; padding-top: 8px; }
 .listing-conversion-owner { display: grid; gap: 4px; margin: 11px 0; border: 1px solid #e4eadc; border-radius: 7px; padding: 10px 12px; background: #f7faf3; }
 .listing-conversion-owner > span { color: #819073; font-size: 8px; font-weight: 800; letter-spacing: .08em; }
 .listing-conversion-owner > b { color: #405536; font-size: 11px; }
@@ -373,6 +384,27 @@
 .inquiry-create-dialog { width: min(680px, 100%); }
 .inquiry-create-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .inquiry-create-message { grid-column: 1 / -1; }
+.seller-offers-form { display: grid; gap: 10px; }
+.seller-offers-heading, .seller-offer-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.seller-offers-heading > div { display: grid; gap: 4px; }
+.seller-offers-heading > div > b, .seller-offer-card-heading > b { color: #35442e; font-size: 11px; }
+.seller-offers-heading small { color: #84907e; font-size: 9px; font-weight: 500; }
+.seller-offer-card { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; border: 1px solid #e2e9dc; border-radius: 6px; padding: 12px; background: #fafbf9; }
+.seller-offer-card-heading { grid-column: 1 / -1; border-bottom: 1px solid #e8eee4; padding-bottom: 8px; }
+.seller-offer-remove { border: 0; padding: 4px 6px; background: transparent; color: #a44d42; font-size: 9px; font-weight: 700; }
+.seller-offer-card .workspace-field > span small { font-size: inherit; font-weight: 500; }
+.payment-terms-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; border: 1px solid #e2e9dc; border-radius: 6px; padding: 13px; background: #fafbf9; }
+.payment-terms-form > div:first-child { display: grid; grid-column: 1 / -1; gap: 4px; }
+.payment-terms-form > div:first-child > b { color: #35442e; font-size: 11px; }
+.payment-terms-form > div:first-child > small { color: #84907e; font-size: 9px; }
+.payment-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 14px; }
+.payment-stat-overdue > b { color: #b25b42; }
+.payment-stat-paid > b { color: #557d1b; }
+.payment-status-overdue { border-color: #f0d9ce; background: #fff2ec; color: #ad553e; }
+.payment-status-pending { border-color: #eee4ca; background: #fff9e9; color: #92702f; }
+.payment-status-paid { border-color: #dce9d2; background: #edf5e7; color: #557d1b; }
+.monthly-payment-table { min-width: 1050px; }
+.payment-record-button { min-height: 32px; padding: 7px 10px; font-size: 9px; white-space: nowrap; }
 .inquiry-create-actions { display: flex; grid-column: 1 / -1; justify-content: flex-end; gap: 8px; border-top: 1px solid #edf0ea; padding-top: 12px; }
 .workspace-access-denied { display: grid; min-height: 100vh; place-items: center; padding: 24px; background: #f5f7f2; color: #6c473e; font-size: 14px; text-align: center; }
 
@@ -382,10 +414,13 @@
   .workspace-content { padding-right: 20px; padding-left: 20px; }
   .workspace-topbar { padding-right: 20px; padding-left: 20px; }
   .workspace-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .payment-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .inquiry-table { min-width: 1080px; }
 }
 
 @media (max-width: 700px) {
+  .payment-terms-form { grid-template-columns: 1fr; }
+  .payment-terms-form > div:first-child { grid-column: auto; }
   .workspace-sidebar { position: static; width: 100%; min-height: auto; padding: 9px 14px; border-right: 0; border-bottom: 1px solid #e7ebe2; }
   .workspace-app { display: block; }
   .workspace-brand { min-height: 48px; border-bottom: 0; padding: 0; }
@@ -428,15 +463,20 @@
 
 @media (max-width: 480px) {
   .workspace-stats { gap: 8px; }
+  .payment-stats { grid-template-columns: 1fr; }
   .workspace-stat-card { min-height: 96px; }
   .workspace-stat-top { font-size: 7px; }
   .workspace-stat-top .stat-icon { width: 23px; height: 23px; }
   .workspace-stat-card > small { font-size: 8px; }
-  .inquiry-detail-contact, .inquiry-manage-grid, .inquiry-seller-details, .inquiry-create-form { grid-template-columns: 1fr; }
+  .inquiry-detail-contact, .inquiry-manage-grid, .inquiry-seller-details, .inquiry-create-form, .seller-property-detail-card { grid-template-columns: 1fr; }
   .inquiry-dialog { padding: 18px; }
   .inquiry-dialog-footer { align-items: stretch; flex-direction: column; }
   .inquiry-dialog-footer-actions { align-items: stretch; flex-direction: column; }
   .inquiry-dialog-footer .workspace-primary-button { width: 100%; }
   .inquiry-review-actions { align-items: stretch; flex-direction: column; }
   .inquiry-create-message, .inquiry-create-actions { grid-column: auto; }
+  .seller-offer-card { grid-template-columns: 1fr; }
+  .seller-offer-card-heading { grid-column: auto; }
+  .payment-terms-form { grid-template-columns: 1fr; }
+  .payment-terms-form > div:first-child { grid-column: auto; }
 }

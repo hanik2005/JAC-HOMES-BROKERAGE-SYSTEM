@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import Swal from 'sweetalert2';
 import { apiErrorMessage } from '@/api_func_js/common';
 import { createInquiry } from '@/api_func_js/inquiry';
-import { isBrokerRole, type Agent, type StaffUser } from './inquiry-shared-script/types';
+import { isBrokerRole, type Agent, type StaffUser } from './brokerage-scripts/types';
 
 type InquiryCreateDialogProps = {
   user: StaffUser;
@@ -16,6 +16,10 @@ type InquiryCreateDialogProps = {
 export default function InquiryCreateDialog({ user, agents, onClose, onCreated }: InquiryCreateDialogProps) {
   const [saving, setSaving] = useState(false);
   const [ownerType, setOwnerType] = useState<'developer' | 'individual'>('individual');
+  const [sellerProperties, setSellerProperties] = useState([
+    { key: 1, name: '', type: '', location: '', askingPrice: '' },
+  ]);
+  const [nextPropertyKey, setNextPropertyKey] = useState(2);
   const broker = isBrokerRole(user.role);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -32,9 +36,7 @@ export default function InquiryCreateDialog({ user, agents, onClose, onCreated }
         message: values.get('message'),
         propertyOwnerType: values.get('propertyOwnerType'),
         propertyOwnerName: values.get('propertyOwnerName'),
-        sellerPropertyType: values.get('sellerPropertyType'),
-        sellerPropertyLocation: values.get('sellerPropertyLocation'),
-        sellerAskingPrice: values.get('sellerAskingPrice'),
+        sellerProperties: sellerProperties.map(({ name, type, location, askingPrice }) => ({ name, type, location, askingPrice })),
         assignedAgentId: broker && ownerType === 'individual' ? values.get('assignedAgentId') : null,
       });
       onClose();
@@ -79,15 +81,30 @@ export default function InquiryCreateDialog({ user, agents, onClose, onCreated }
           <label className="workspace-field"><span>Email address *</span><input className="form-control" name="email" type="email" required maxLength={255} /></label>
           <label className="workspace-field"><span>Contact number *</span><input className="form-control" name="phone" type="tel" required maxLength={30} /></label>
           <label className="workspace-field"><span>Facebook name</span><input className="form-control" name="facebookName" maxLength={255} placeholder="Optional" /></label>
-          <label className="workspace-field"><span>Property type *</span><select className="form-select" name="sellerPropertyType" required defaultValue=""><option value="" disabled>Choose property type</option><option>House and Lot</option><option>Condominium</option><option>Townhouse</option><option>Residential Lot</option><option>Commercial Property</option><option>Other</option></select></label>
           {broker ? (
             <label className="workspace-field"><span>Owner type *</span><select className="form-select" name="propertyOwnerType" required value={ownerType} onChange={(event) => setOwnerType(event.target.value as 'developer' | 'individual')}><option value="developer">Company / developer</option><option value="individual">Individual / non-developer</option></select></label>
           ) : (
             <><input type="hidden" name="propertyOwnerType" value="individual" /><div className="workspace-field"><span>Owner type</span><b className="inquiry-readonly-value">Individual / non-developer</b><small>Developer seller leads are handled by the broker.</small></div></>
           )}
           <label className="workspace-field"><span>Registered owner or company *</span><input className="form-control" name="propertyOwnerName" required maxLength={255} /></label>
-          <label className="workspace-field"><span>Property location *</span><input className="form-control" name="sellerPropertyLocation" required maxLength={255} /></label>
-          <label className="workspace-field"><span>Expected selling price</span><input className="form-control" name="sellerAskingPrice" type="number" min="0" step="0.01" /></label>
+          <div className="seller-offers-form inquiry-create-message">
+            <div className="seller-offers-heading">
+              <div><b>Properties offered for sale</b><small>Add each property the owner wants to sell. The property name is optional.</small></div>
+              <button className="workspace-secondary-button" type="button" onClick={() => {
+                setSellerProperties((current) => [...current, { key: nextPropertyKey, name: '', type: '', location: '', askingPrice: '' }]);
+                setNextPropertyKey((current) => current + 1);
+              }} disabled={sellerProperties.length >= 20}>+ Add property</button>
+            </div>
+            {sellerProperties.map((property, index) => (
+              <section className="seller-offer-card" key={property.key}>
+                <div className="seller-offer-card-heading"><b>Property {index + 1}</b>{sellerProperties.length > 1 && <button type="button" className="seller-offer-remove" onClick={() => setSellerProperties((current) => current.filter((item) => item.key !== property.key))}>Remove</button>}</div>
+                <label className="workspace-field"><span>Property name <small>(optional)</small></span><input className="form-control" value={property.name} maxLength={255} placeholder="Example: Greenview House" onChange={(event) => setSellerProperties((current) => current.map((item) => item.key === property.key ? { ...item, name: event.target.value } : item))} /></label>
+                <label className="workspace-field"><span>Property type *</span><select className="form-select" value={property.type} required onChange={(event) => setSellerProperties((current) => current.map((item) => item.key === property.key ? { ...item, type: event.target.value } : item))}><option value="" disabled>Choose property type</option><option>House and Lot</option><option>Condominium</option><option>Townhouse</option><option>Residential Lot</option><option>Commercial Property</option><option>Other</option></select></label>
+                <label className="workspace-field"><span>Property location *</span><input className="form-control" value={property.location} required maxLength={255} onChange={(event) => setSellerProperties((current) => current.map((item) => item.key === property.key ? { ...item, location: event.target.value } : item))} /></label>
+                <label className="workspace-field"><span>Expected selling price</span><input className="form-control" type="number" min="0" step="0.01" value={property.askingPrice} onChange={(event) => setSellerProperties((current) => current.map((item) => item.key === property.key ? { ...item, askingPrice: event.target.value } : item))} /></label>
+              </section>
+            ))}
+          </div>
           {broker && ownerType === 'developer' ? (
             <div className="workspace-field"><span>Listing lead owner</span><b className="inquiry-readonly-value">Broker-managed automatically</b></div>
           ) : broker ? (

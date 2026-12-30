@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import Swal from 'sweetalert2';
 import { apiErrorMessage } from '@/api_func_js/common';
 import { convertSellerLeadToListing } from '@/api_func_js/inquiry';
-import { isBrokerRole, type Agent, type Inquiry, type StaffUser } from './inquiry-shared-script/types';
+import { isBrokerRole, type Agent, type Inquiry, type StaffUser } from './brokerage-scripts/types';
 
 type ListingConversionDialogProps = {
   inquiry: Inquiry;
@@ -25,6 +25,9 @@ export default function ListingConversionDialog({
   const developerOwned = inquiry.property_owner_type === 'developer';
   const needsAgentSelection = broker && !developerOwned;
   const [saving, setSaving] = useState(false);
+  const availableOffers = inquiry.seller_properties.filter((offer) => offer.listing_property_id === null);
+  const [selectedOfferId, setSelectedOfferId] = useState(availableOffers[0]?.seller_property_offer_id || 0);
+  const selectedOffer = availableOffers.find((offer) => offer.seller_property_offer_id === selectedOfferId) || availableOffers[0];
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -35,6 +38,7 @@ export default function ListingConversionDialog({
     const listPrice = String(values.get('listPrice') || '').trim();
     const description = String(values.get('description') || '').trim();
     const assignedAgentId = needsAgentSelection ? Number(values.get('assignedAgentId')) : undefined;
+    if (!selectedOffer) return;
 
     const confirmation = await Swal.fire({
       title: 'Create this property listing?',
@@ -51,6 +55,7 @@ export default function ListingConversionDialog({
     try {
       const result = await convertSellerLeadToListing({
         inquiryId: inquiry.client_inquiry_id,
+        sellerPropertyOfferId: selectedOffer.seller_property_offer_id,
         listingTitle,
         propertyType,
         location,
@@ -78,9 +83,8 @@ export default function ListingConversionDialog({
     }
   };
 
-  const defaultTitle = [inquiry.seller_property_type, inquiry.seller_property_location]
-    .filter(Boolean)
-    .join(' in ');
+  const defaultTitle = selectedOffer?.property_name
+    || [selectedOffer?.property_type, selectedOffer?.location].filter(Boolean).join(' in ');
 
   return (
     <div className="inquiry-dialog-backdrop" role="presentation" onMouseDown={(event) => {
@@ -102,22 +106,28 @@ export default function ListingConversionDialog({
           <small>{developerOwned ? 'Company / developer · assigned to the broker' : `Individual / non-developer · ${inquiry.assigned_agent_name || 'agent assignment required'}`}</small>
         </div>
 
-        <form className="inquiry-create-form" onSubmit={(event) => void submit(event)}>
+        <form className="inquiry-create-form" key={selectedOfferId} onSubmit={(event) => void submit(event)}>
+          <label className="workspace-field inquiry-create-message">
+            <span>Property offer to list *</span>
+            <select className="form-select" value={selectedOffer?.seller_property_offer_id || ''} required onChange={(event) => setSelectedOfferId(Number(event.target.value))}>
+              {availableOffers.map((offer) => <option value={offer.seller_property_offer_id} key={offer.seller_property_offer_id}>{offer.property_name || `${offer.property_type} in ${offer.location}`}</option>)}
+            </select>
+          </label>
           <label className="workspace-field inquiry-create-message">
             <span>Listing title *</span>
-            <input className="form-control" name="listingTitle" required maxLength={255} defaultValue={defaultTitle} />
+            <input className="form-control" name="listingTitle" required maxLength={255} defaultValue={selectedOffer?.property_name || defaultTitle} />
           </label>
           <label className="workspace-field">
             <span>Property type *</span>
-            <input className="form-control" name="propertyType" required maxLength={100} defaultValue={inquiry.seller_property_type || ''} placeholder="House and lot, condo, land..." />
+            <input className="form-control" name="propertyType" required maxLength={100} defaultValue={selectedOffer?.property_type || inquiry.seller_property_type || ''} placeholder="House and lot, condo, land..." />
           </label>
           <label className="workspace-field">
             <span>Listing price (PHP) *</span>
-            <input className="form-control" name="listPrice" type="number" min="0.01" step="0.01" required defaultValue={inquiry.seller_asking_price ?? ''} />
+            <input className="form-control" name="listPrice" type="number" min="0.01" step="0.01" required defaultValue={selectedOffer?.asking_price ?? inquiry.seller_asking_price ?? ''} />
           </label>
           <label className="workspace-field inquiry-create-message">
             <span>Property location *</span>
-            <input className="form-control" name="location" required maxLength={255} defaultValue={inquiry.seller_property_location || ''} />
+            <input className="form-control" name="location" required maxLength={255} defaultValue={selectedOffer?.location || inquiry.seller_property_location || ''} />
           </label>
           {needsAgentSelection && (
             <label className="workspace-field inquiry-create-message">
@@ -141,7 +151,7 @@ export default function ListingConversionDialog({
           </label>
           <div className="inquiry-create-actions">
             <button className="workspace-secondary-button" type="button" onClick={onClose} disabled={saving}>Cancel</button>
-            <button className="workspace-primary-button" type="submit" disabled={saving || (needsAgentSelection && agents.length === 0)}>
+            <button className="workspace-primary-button" type="submit" disabled={saving || !selectedOffer || (needsAgentSelection && agents.length === 0)}>
               {saving ? 'Creating listing…' : 'Create available listing'}
             </button>
           </div>

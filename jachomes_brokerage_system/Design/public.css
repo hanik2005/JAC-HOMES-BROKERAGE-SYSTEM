@@ -443,8 +443,7 @@
 
 .listing-action-row { display: flex; gap: 7px; margin-top: 12px; }
 
-.listing-inquire,
-.listing-viewing {
+.listing-inquire {
   flex: 1;
   margin-top: 12px;
   border: 1px solid #d9e2cd;
@@ -456,11 +455,8 @@
   font-weight: 800;
 }
 
-.listing-action-row .listing-inquire,
-.listing-action-row .listing-viewing { margin-top: 0; }
+.listing-action-row .listing-inquire { margin-top: 0; }
 .listing-inquire:hover { background: #edf3e6; }
-.listing-viewing { border-color: #e7ebe2; background: #fff; color: #687462; }
-.listing-viewing:hover { border-color: #bacba5; color: #557d1b; }
 
 .listing-empty {
   grid-column: 1 / -1;
@@ -608,6 +604,17 @@
 .public-field > span b { color: #bd3435; }
 .public-field .form-control, .public-field .form-select { font-size: 11px; }
 .public-field textarea.form-control { min-height: 93px; resize: vertical; }
+.public-seller-offers { display: grid; gap: 10px; }
+.public-seller-offers .seller-offers-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.public-seller-offers .seller-offers-heading > div { display: grid; gap: 4px; }
+.public-seller-offers .seller-offers-heading > div > b { color: #31412b; font-size: 10px; letter-spacing: .11em; }
+.public-seller-offers .seller-offers-heading small { color: #7e8977; font-size: 10px; }
+.public-seller-offers .seller-offer-card { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; border: 1px solid #e4e9df; border-radius: 7px; padding: 13px; background: #fafbf8; }
+.public-seller-offers .seller-offer-card-heading { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e7ebe3; padding-bottom: 8px; }
+.public-seller-offers .seller-offer-card-heading > b { color: #5c7f28; font-size: 9px; letter-spacing: .1em; }
+.public-seller-offers .seller-offer-remove { border: 0; background: transparent; color: #a44d42; font-size: 10px; font-weight: 700; }
+.public-seller-offers .seller-offer-add { min-height: 35px; padding: 8px 11px; font-size: 10px; }
+.public-seller-offers .public-field > span small { color: #84907e; font-size: inherit; font-weight: 500; }
 .field-wide { grid-column: 1 / -1; }
 
 .form-submit-row {
@@ -764,6 +771,8 @@
   .mission-card, .vision-card { min-height: 0; }
   .journey-steps { grid-template-columns: 1fr; }
   .public-inquiry-form { grid-template-columns: 1fr; }
+  .public-seller-offers .seller-offer-card { grid-template-columns: 1fr; }
+  .public-seller-offers .seller-offer-card-heading { grid-column: auto; }
   .field-wide { grid-column: auto; }
   .form-submit-row { align-items: stretch; flex-direction: column; }
   .form-submit-row .public-button { width: 100%; }

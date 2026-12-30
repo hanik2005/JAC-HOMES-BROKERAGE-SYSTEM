@@ -166,9 +166,12 @@ export default function PublicSite() {
   const [budget, setBudget] = useState('');
   const [beds, setBeds] = useState('');
   const [interest, setInterest] = useState('');
-  const [inquiryPurpose, setInquiryPurpose] = useState<'inquiry' | 'viewing'>('inquiry');
   const [inquiryKind, setInquiryKind] = useState<'buyer' | 'seller'>('buyer');
   const [propertyOwnerType, setPropertyOwnerType] = useState<'developer' | 'individual'>('individual');
+  const [sellerProperties, setSellerProperties] = useState([
+    { key: 1, name: '', type: '', location: '', askingPrice: '' },
+  ]);
+  const [nextSellerPropertyKey, setNextSellerPropertyKey] = useState(2);
   const [selectedProperty, setSelectedProperty] = useState<Property | null>(null);
   const [inquiryProperty, setInquiryProperty] = useState<Property | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -217,20 +220,17 @@ export default function PublicSite() {
     document.getElementById('properties')?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  const startInquiry = (property?: Property, viewing = false) => {
+  const startInquiry = (property?: Property) => {
     setInquiryKind('buyer');
     setSelectedProperty(null);
     setInquiryProperty(property || null);
-    setInquiryPurpose(viewing ? 'viewing' : 'inquiry');
     setInterest(property?.type || '');
     if (property) setSelectedType(property.type);
     window.setTimeout(() => {
       document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' });
       const message = document.querySelector<HTMLTextAreaElement>('[name="message"]');
       if (message && property) {
-        message.value = viewing
-          ? `I would like to request a viewing of ${property.name} (${property.code}). Please contact me to confirm a date and time.`
-          : `I am interested in ${property.name} (${property.code}). Please share more details.`;
+        message.value = `I am interested in ${property.name} (${property.code}). Please share more details.`;
       }
     }, 0);
   };
@@ -252,13 +252,8 @@ export default function PublicSite() {
         budget: values.get('budget'),
         propertyOwnerType: values.get('propertyOwnerType'),
         propertyOwnerName: values.get('propertyOwnerName'),
-        sellerPropertyType: values.get('sellerPropertyType'),
-        sellerPropertyLocation: values.get('sellerPropertyLocation'),
-        sellerAskingPrice: values.get('sellerAskingPrice'),
+        sellerProperties: sellerProperties.map(({ name, type, location, askingPrice }) => ({ name, type, location, askingPrice })),
         message: values.get('message'),
-        purpose: inquiryPurpose,
-        preferredDate: values.get('preferredDate'),
-        preferredTime: values.get('preferredTime'),
         propertyId: inquiryProperty && typeof inquiryProperty.id === 'number'
           ? inquiryProperty.id
           : '',
@@ -266,12 +261,13 @@ export default function PublicSite() {
       form.reset();
       setInquiryProperty(null);
       setInterest('');
-      setInquiryPurpose('inquiry');
       setInquiryKind('buyer');
+      setSellerProperties([{ key: 1, name: '', type: '', location: '', askingPrice: '' }]);
+      setNextSellerPropertyKey(2);
       await Swal.fire({
         icon: 'success',
         title: 'Inquiry submitted for review',
-        text: 'Thank you. The JAC Homes broker will review your inquiry before the team follows up.',
+        text: 'Thank you. The JAC Homes broker will review your lead and assign the next step.',
         confirmButtonColor: '#557d1b',
       });
     } catch (error) {
@@ -484,9 +480,6 @@ export default function PublicSite() {
                     <button className="listing-inquire" type="button" onClick={() => startInquiry(property)}>
                       Ask about this property
                     </button>
-                    <button className="listing-viewing" type="button" onClick={() => startInquiry(property, true)}>
-                      Request viewing
-                    </button>
                   </div>
                 </div>
               </article>
@@ -581,14 +574,10 @@ export default function PublicSite() {
             </article>
             <article className="journey-step">
               <span className="journey-number">02</span>
-              <div><h3>Inquire</h3><p>Share your contact details and questions. A JAC Homes representative can follow up.</p></div>
+              <div><h3>Inquire</h3><p>Share your contact details and questions. A JAC Homes representative will review your details.</p></div>
             </article>
             <article className="journey-step">
               <span className="journey-number">03</span>
-              <div><h3>Schedule a viewing</h3><p>Request a preferred date and time. The agent will confirm the actual schedule.</p></div>
-            </article>
-            <article className="journey-step">
-              <span className="journey-number">04</span>
               <div><h3>Discuss next steps</h3><p>Talk through offers, reservation requirements and sale documentation with the team.</p></div>
             </article>
           </div>
@@ -601,7 +590,7 @@ export default function PublicSite() {
             <span className="contact-kicker">Get in touch</span>
             <h2>Let’s find your next home.</h2>
             <p>{inquiryKind === 'buyer' ? 'Share your preferred location, budget and property type so our team can help you explore options.' : 'Share your property type, ownership details and location so the broker can review your listing.'}</p>
-            <div className="contact-detail"><span className="contact-detail-icon">✦</span><div><b>Inquiry process</b><small>Guest inquiry · Agent follow-up · Viewing coordination</small></div></div>
+            <div className="contact-detail"><span className="contact-detail-icon">✦</span><div><b>Buyer process</b><small>New lead · Property reservation · Monthly pay</small></div></div>
             <div className="contact-detail"><span className="contact-detail-icon">⌂</span><div><b>JAC Homes Realty</b><small>Property guidance for your next step.</small></div></div>
             <p className="privacy-note"><b>Privacy</b><br />Your contact information is used to handle your property inquiry.</p>
           </aside>
@@ -618,16 +607,17 @@ export default function PublicSite() {
                 type="button"
                 onClick={() => setInquiryKind('buyer')}
               >
-                I want to buy or view
+                I want to buy
               </button>
               <button
                 className={inquiryKind === 'seller' ? 'active' : ''}
                 type="button"
                 onClick={() => {
                   setInquiryKind('seller');
-                  setInquiryPurpose('inquiry');
                   setInquiryProperty(null);
                   setInterest('');
+                  setSellerProperties([{ key: 1, name: '', type: '', location: '', askingPrice: '' }]);
+                  setNextSellerPropertyKey(2);
                 }}
               >
                 I want to sell a property
@@ -637,7 +627,6 @@ export default function PublicSite() {
               <div className="selected-property-note">
                 <span>PROPERTY SELECTED</span>
                 <b>{inquiryProperty.name}</b>
-                {inquiryPurpose === 'viewing' && <small>Viewing request · the agent will confirm your appointment.</small>}
                 <button type="button" aria-label="Remove selected property" onClick={() => { setInquiryProperty(null); setInterest(''); }}>×</button>
               </div>
             )}
@@ -690,18 +679,6 @@ export default function PublicSite() {
               {inquiryKind === 'seller' && (
                 <>
                   <label className="public-field">
-                    <span>PROPERTY TYPE <b>*</b></span>
-                    <select className="form-select" name="sellerPropertyType" required>
-                      <option value="">Choose property type</option>
-                      <option>House and Lot</option>
-                      <option>Condominium</option>
-                      <option>Townhouse</option>
-                      <option>Residential Lot</option>
-                      <option>Commercial Property</option>
-                      <option>Other</option>
-                    </select>
-                  </label>
-                  <label className="public-field">
                     <span>PROPERTY OWNER TYPE <b>*</b></span>
                     <select
                       className="form-select"
@@ -718,30 +695,44 @@ export default function PublicSite() {
                     <span>{propertyOwnerType === 'developer' ? 'COMPANY / DEVELOPER NAME' : 'PROPERTY OWNER NAME'} <b>*</b></span>
                     <input className="form-control" name="propertyOwnerName" required maxLength={255} placeholder="Registered owner or company name" />
                   </label>
-                  <label className="public-field">
-                    <span>PROPERTY LOCATION <b>*</b></span>
-                    <input className="form-control" name="sellerPropertyLocation" required maxLength={255} placeholder="City, barangay, or address" />
-                  </label>
-                  <label className="public-field">
-                    <span>EXPECTED SELLING PRICE</span>
-                    <input className="form-control" name="sellerAskingPrice" type="number" min="0" step="0.01" placeholder="Optional" />
-                  </label>
-                </>
-              )}
-              {inquiryKind === 'buyer' && inquiryPurpose === 'viewing' && (
-                <>
-                  <label className="public-field">
-                    <span>PREFERRED VIEWING DATE</span>
-                    <input className="form-control" name="preferredDate" type="date" />
-                  </label>
-                  <label className="public-field">
-                    <span>PREFERRED VIEWING TIME</span>
-                    <select className="form-select" name="preferredTime" defaultValue="">
-                      <option value="">Choose a time window</option>
-                      <option>Morning</option>
-                      <option>Afternoon</option>
-                    </select>
-                  </label>
+                  <div className="seller-offers-form public-seller-offers field-wide">
+                    <div className="seller-offers-heading">
+                      <div><b>PROPERTY OFFERS</b><small>Add one or more properties. A property name and asking price are optional.</small></div>
+                      <button className="public-button seller-offer-add" type="button" onClick={() => {
+                        setSellerProperties((current) => [...current, { key: nextSellerPropertyKey, name: '', type: '', location: '', askingPrice: '' }]);
+                        setNextSellerPropertyKey((current) => current + 1);
+                      }} disabled={sellerProperties.length >= 20}>+ Add property</button>
+                    </div>
+                    {sellerProperties.map((property, index) => (
+                      <section className="seller-offer-card" key={property.key}>
+                        <div className="seller-offer-card-heading"><b>PROPERTY {index + 1}</b>{sellerProperties.length > 1 && <button type="button" className="seller-offer-remove" onClick={() => setSellerProperties((current) => current.filter((item) => item.key !== property.key))}>Remove</button>}</div>
+                        <label className="public-field">
+                          <span>PROPERTY NAME <small>(OPTIONAL)</small></span>
+                          <input className="form-control" value={property.name} maxLength={255} placeholder="Example: Greenview House" onChange={(event) => setSellerProperties((current) => current.map((item) => item.key === property.key ? { ...item, name: event.target.value } : item))} />
+                        </label>
+                        <label className="public-field">
+                          <span>PROPERTY TYPE <b>*</b></span>
+                          <select className="form-select" value={property.type} required onChange={(event) => setSellerProperties((current) => current.map((item) => item.key === property.key ? { ...item, type: event.target.value } : item))}>
+                            <option value="">Choose property type</option>
+                            <option>House and Lot</option>
+                            <option>Condominium</option>
+                            <option>Townhouse</option>
+                            <option>Residential Lot</option>
+                            <option>Commercial Property</option>
+                            <option>Other</option>
+                          </select>
+                        </label>
+                        <label className="public-field">
+                          <span>PROPERTY LOCATION <b>*</b></span>
+                          <input className="form-control" value={property.location} required maxLength={255} placeholder="City, barangay, or address" onChange={(event) => setSellerProperties((current) => current.map((item) => item.key === property.key ? { ...item, location: event.target.value } : item))} />
+                        </label>
+                        <label className="public-field">
+                          <span>EXPECTED SELLING PRICE</span>
+                          <input className="form-control" value={property.askingPrice} type="number" min="0" step="0.01" placeholder="Optional" onChange={(event) => setSellerProperties((current) => current.map((item) => item.key === property.key ? { ...item, askingPrice: event.target.value } : item))} />
+                        </label>
+                      </section>
+                    ))}
+                  </div>
                 </>
               )}
               <label className="public-field field-wide">
@@ -749,7 +740,7 @@ export default function PublicSite() {
                 <textarea className="form-control" name="message" rows={4} maxLength={4000} placeholder="Tell us about the property or details you would like to know." />
               </label>
               <div className="form-submit-row field-wide">
-                <p>Your inquiry goes to the broker for review before agent follow-up.</p>
+                <p>Your lead goes to the broker for review and assignment.</p>
                 <button className="public-button" type="submit" disabled={submitting}>
                   {submitting ? 'Sending inquiry…' : 'Send property inquiry'}
                 </button>
@@ -790,7 +781,6 @@ export default function PublicSite() {
             <p className="dialog-disclaimer">Please ask JAC Homes Realty to verify availability, pricing and listing information.</p>
             <div className="dialog-actions">
               <button className="public-button" type="button" onClick={() => startInquiry(selectedProperty)}>Inquire about this property</button>
-              <button className="public-button public-button-outline" type="button" onClick={() => startInquiry(selectedProperty, true)}>Request a viewing</button>
             </div>
           </section>
         </div>

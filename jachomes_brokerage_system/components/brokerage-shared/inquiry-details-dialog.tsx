@@ -1,5 +1,5 @@
-import type { Agent, Inquiry } from './inquiry-shared-script/types';
-import { approvalStatusLabels, displayDate, statusLabels } from './inquiry-shared-script/types';
+import type { Agent, Inquiry } from './brokerage-scripts/types';
+import { approvalStatusLabels, displayDate, statusLabels } from './brokerage-scripts/types';
 
 type InquiryDetailsDialogProps = {
   inquiry: Inquiry;
@@ -9,7 +9,6 @@ type InquiryDetailsDialogProps = {
   canConvertToListing: boolean;
   onClose: () => void;
   onConvertToListing: (inquiry: Inquiry) => void;
-  onStatusChange: (inquiry: Inquiry, status: string) => void;
   onAgentChange: (inquiry: Inquiry, agentId: number | null) => void;
   onDecision: (inquiry: Inquiry, decision: 'approved' | 'rejected') => void;
 };
@@ -22,7 +21,6 @@ export default function InquiryDetailsDialog({
   canConvertToListing,
   onClose,
   onConvertToListing,
-  onStatusChange,
   onAgentChange,
   onDecision,
 }: InquiryDetailsDialogProps) {
@@ -51,6 +49,7 @@ export default function InquiryDetailsDialog({
 
         {seller ? (
           <div className="inquiry-seller-details">
+            <div><span>PROPERTY NAME</span><b>{inquiry.seller_properties[0]?.property_name || 'Not provided (optional)'}</b></div>
             <div><span>PROPERTY TYPE</span><b>{inquiry.seller_property_type || 'Not provided'}</b></div>
             <div><span>OWNER TYPE</span><b>{inquiry.property_owner_type === 'developer' ? 'Company / developer' : 'Individual / non-developer'}</b></div>
             <div><span>REGISTERED OWNER</span><b>{inquiry.property_owner_name || 'Not provided'}</b></div>
@@ -65,7 +64,22 @@ export default function InquiryDetailsDialog({
           </div>
         )}
 
-        {seller && inquiry.property_id !== null && (
+        {seller && inquiry.seller_properties.length > 1 && (
+          <div className="seller-property-offer-list">
+            <h3>All property offers ({inquiry.seller_properties.length})</h3>
+            {inquiry.seller_properties.map((property, index) => (
+              <article className="seller-property-detail-card" key={property.seller_property_offer_id}>
+                <div><span>PROPERTY {index + 1}</span><b>{property.property_name || 'Name not provided'}</b></div>
+                <div><span>PROPERTY TYPE</span><b>{property.property_type}</b></div>
+                <div><span>PROPERTY LOCATION</span><b>{property.location}</b></div>
+                <div><span>EXPECTED SELLING PRICE</span><b>{property.asking_price === null ? 'Not provided' : `₱${Number(property.asking_price).toLocaleString('en-PH')}`}</b></div>
+                {property.listing_property_id !== null && <div className="seller-property-listed"><span>LISTING CREATED</span><b>{property.listing_property_code || `Property #${property.listing_property_id}`} · {property.listing_property_name || property.property_name || property.property_type}</b></div>}
+              </article>
+            ))}
+          </div>
+        )}
+
+        {seller && inquiry.seller_properties.length <= 1 && inquiry.property_id !== null && (
           <div className="listing-conversion-owner listing-conversion-created">
             <span>PROPERTY LISTING CREATED</span>
             <b>{inquiry.property_code || `Property #${inquiry.property_id}`} · {inquiry.property_name || 'Linked listing'}</b>
@@ -87,15 +101,8 @@ export default function InquiryDetailsDialog({
 
         {approved && (
           <div className="inquiry-manage-grid">
-            {!seller && inquiry.can_edit ? (
-              <label className="workspace-field">
-                <span>Buyer inquiry workflow</span>
-                <select className="form-select" value={inquiry.inquiry_status} onChange={(event) => onStatusChange(inquiry, event.target.value)}>
-                  {Object.entries(statusLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
-                </select>
-              </label>
-            ) : !seller ? (
-              <div className="workspace-field"><span>Buyer inquiry workflow</span><b className="inquiry-readonly-value">{statusLabels[inquiry.inquiry_status] || inquiry.inquiry_status}</b></div>
+            {!seller ? (
+              <div className="workspace-field"><span>Lead status</span><b className="inquiry-readonly-value">{statusLabels[inquiry.inquiry_status] || inquiry.inquiry_status}</b></div>
             ) : null}
             {seller && inquiry.property_owner_type === 'developer' ? (
               <div className="workspace-field"><span>Assigned sales agent</span><b className="inquiry-readonly-value">Broker-managed automatically</b></div>
@@ -115,7 +122,7 @@ export default function InquiryDetailsDialog({
 
         <div className="inquiry-dialog-footer">
           <div className="inquiry-dialog-footer-actions">
-          {seller && inquiry.approval_status === 'approved' && inquiry.property_id === null && canConvertToListing && (
+          {seller && inquiry.approval_status === 'approved' && inquiry.seller_properties.some((property) => property.listing_property_id === null) && canConvertToListing && (
             <button className="workspace-primary-button" type="button" onClick={() => onConvertToListing(inquiry)}>Create property listing</button>
           )}
           {canReview && inquiry.approval_status === 'pending_review' ? (
@@ -124,9 +131,9 @@ export default function InquiryDetailsDialog({
               <button className="workspace-primary-button" type="button" onClick={() => onDecision(inquiry, 'approved')}>Approve inquiry</button>
             </div>
           ) : !inquiry.can_edit ? (
-              <small>The assigned handler can update this inquiry. Administrators have view-only access after assignment.</small>
+              <small>The assigned handler can manage this lead. Administrators have view-only access after assignment.</small>
           ) : !seller && (
-              <small>The assigned agent can update this buyer workflow after approval.</small>
+              <small>Use Reserve property when the buyer is ready to choose a listing.</small>
           )}
           </div>
           <button className="workspace-secondary-button" type="button" onClick={onClose}>Close</button>

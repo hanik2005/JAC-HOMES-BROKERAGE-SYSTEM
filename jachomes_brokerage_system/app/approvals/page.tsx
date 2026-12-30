@@ -1,12 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import InquiryDialogHost from '@/components/inquiry-shared/inquiry-dialog-host';
-import InquiryList from '@/components/inquiry-shared/inquiry-list';
-import InquirySectionLayout from '@/components/inquiry-shared/inquiry-section-layout';
-import LoginRedirect from '@/components/inquiry-shared/login-redirect';
-import useInquiryController from '@/components/inquiry-shared/inquiry-shared-script/use-inquiry-controller';
-import { isBrokerRole, viewTitles } from '@/components/inquiry-shared/inquiry-shared-script/types';
+import InquiryDialogHost from '@/components/brokerage-shared/inquiry-dialog-host';
+import InquiryList from '@/components/brokerage-shared/inquiry-list';
+import InquirySectionLayout from '@/components/brokerage-shared/inquiry-section-layout';
+import LoginRedirect from '@/components/brokerage-shared/login-redirect';
+import useInquiryController from '@/components/brokerage-shared/brokerage-scripts/use-inquiry-controller';
+import { isBrokerRole, viewTitles } from '@/components/brokerage-shared/brokerage-scripts/types';
 
 export default function ApprovalsPage() {
   const page = useInquiryController();

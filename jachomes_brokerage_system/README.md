@@ -1,6 +1,6 @@
 # JAC Homes Brokerage System
 
-The inquiry workflow handles buyer and seller leads. Visitors can submit either kind without an account; broker staff can enter leads too. New leads wait for Administrator (broker) approval. Sales Agents handle the leads assigned to them. Accounting Officer accounts are reserved for voucher work.
+The brokerage workspace handles buyer and seller leads, property reservations, and monthly pay navigation. Visitors can submit buyer or seller leads without an account. New leads wait for Administrator (broker) review, and Sales Agents handle leads assigned to them. Accounting Officer accounts can open the monthly pay area.
 
 ## Run the web app
 
@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000` for the public site. Staff sign-in is at `/login`, and the inquiry overview is at `/overview`. Separate inquiry pages are available at `/inquiries`, `/followup`, `/viewings`, and `/approvals` (Administrator only).
+Open `http://localhost:3000` for the public site. Staff sign-in is at `/login`, and the brokerage overview is at `/overview`. New leads are at `/inquiries`, reservations are at `/reservations`, and monthly pay is at `/monthly-pay`. Seller leads, broker approvals, and listing partnerships are in the Inquiries sidebar dropdown. Monthly payment records are not connected to an API yet.
 
 ## Run the PHP API with standalone PHP
 
@@ -62,6 +62,10 @@ Before using seller inquiries, broker review, and listing co-operation, apply th
 ```powershell
 psql -h localhost -p 5432 -U postgres -d jac_homes_realty -f 'D:\PROJECTS\CAPSTONE\JAC-HOMES BROKERAGE SYSTEM\jachomes_brokerage_system\api\migrations\20261228_inquiry_approval_and_sellers.sql'
 psql -h localhost -p 5432 -U postgres -d jac_homes_realty -f 'D:\PROJECTS\CAPSTONE\JAC-HOMES BROKERAGE SYSTEM\jachomes_brokerage_system\api\migrations\20261229_listing_collaboration.sql'
+psql -h localhost -p 5432 -U postgres -d jac_homes_realty -f 'D:\PROJECTS\CAPSTONE\JAC-HOMES BROKERAGE SYSTEM\jachomes_brokerage_system\api\migrations\20261230_seller_property_offers.sql'
+psql -h localhost -p 5432 -U postgres -d jac_homes_realty -f 'D:\PROJECTS\CAPSTONE\JAC-HOMES BROKERAGE SYSTEM\jachomes_brokerage_system\api\migrations\20261230_z_reservation_payment_schedule.sql'
 ```
 
 Public inquiries store `None` as the creator in the staff list. Staff-created inquiries record the signed-in staff name; sales agents can add individual seller leads, while developer seller leads remain broker-managed. Staff reservations create a `property_reservation` row and set the property's status to reserved. Brokers can record reservations across eligible inventory; sales agents can reserve developer or individual properties assigned to them. Sales agents can request to co-list approved individual seller leads; the assigned listing agent must approve each request before the co-agent can see the seller's contact information.
+
+Reservations can store a Contract to Sell or Contract of Sale, negotiated contract price, monthly installment amount, number of payments, and first due date. When all monthly terms are supplied, the API creates each monthly due record. Accounting Officers can record the date received and receipt or voucher reference in Monthly Pay; overdue state is calculated from the due date.

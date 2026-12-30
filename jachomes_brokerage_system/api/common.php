@@ -64,7 +64,7 @@ function requireSignedIn($conn = null)
 {
     startAppSession();
     if (!isset($_SESSION['user_id'])) {
-        jsonError('Please sign in to use the inquiry desk.', 401);
+        jsonError('Please sign in to use the JAC Homes brokerage system.', 401);
     }
 
     if ($conn === null) {
@@ -114,12 +114,38 @@ function isSalesAgentRoleName($roleName)
     return strpos($roleName, 'sales') !== false && strpos($roleName, 'agent') !== false;
 }
 
+function isAccountingRoleName($roleName)
+{
+    $roleName = strtolower(trim((string) $roleName));
+    return strpos($roleName, 'accounting') !== false || strpos($roleName, 'voucher') !== false;
+}
+
 function requireInquiryStaff($conn)
 {
     requireSignedIn($conn);
     $roleName = currentStaffRole($conn);
     if (!isBrokerRoleName($roleName) && !isSalesAgentRoleName($roleName)) {
-        jsonError('This account does not have access to inquiry management.', 403);
+        jsonError('This account does not have access to the brokerage workspace.', 403);
+    }
+    return $roleName;
+}
+
+function requirePaymentStaff($conn)
+{
+    requireSignedIn($conn);
+    $roleName = currentStaffRole($conn);
+    if (!isBrokerRoleName($roleName) && !isSalesAgentRoleName($roleName) && !isAccountingRoleName($roleName)) {
+        jsonError('This account does not have access to payment schedules.', 403);
+    }
+    return $roleName;
+}
+
+function requireAccountingOfficer($conn)
+{
+    requireSignedIn($conn);
+    $roleName = currentStaffRole($conn);
+    if (!isAccountingRoleName($roleName)) {
+        jsonError('Only the Accounting Officer can record buyer installment payments.', 403);
     }
     return $roleName;
 }

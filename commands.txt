@@ -1,0 +1,19 @@
+npx create-next-app@latest
+
+npm run dev
+
+npm install axios
+
+start the php api server:
+
+Set-Location 'D:\PROJECTS\CAPSTONE\JAC-HOMES BROKERAGE SYSTEM'
+$env:DB_HOST = 'localhost'
+$env:DB_PORT = '5432'
+$env:DB_NAME = 'jac_homes_realty'
+$env:DB_USER = 'postgres'
+$env:DB_PASS = 'postgres'
+& 'D:\PHP\php.exe' -S localhost:8000 -t .
+
+dont forget the .env.local file so add this to have a port
+to the middle php api server code:
+NEXT_PUBLIC_API_ORIGIN=http://localhost:8000

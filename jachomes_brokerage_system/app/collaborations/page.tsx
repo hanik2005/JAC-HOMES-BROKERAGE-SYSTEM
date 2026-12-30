@@ -4,17 +4,17 @@ import { useCallback, useEffect, useState } from 'react';
 import Swal from 'sweetalert2';
 import { apiErrorMessage } from '@/api_func_js/common';
 import { getListingCollaborationData, requestListingCollaboration, respondToListingCollaboration } from '@/api_func_js/inquiry';
-import InquirySectionLayout from '@/components/inquiry-shared/inquiry-section-layout';
-import LoginRedirect from '@/components/inquiry-shared/login-redirect';
-import useInquiryController from '@/components/inquiry-shared/inquiry-shared-script/use-inquiry-controller';
-import type { CollaborationRequest, ListingOpportunity } from '@/components/inquiry-shared/inquiry-shared-script/types';
-import { displayDate, isSalesAgentRole, viewTitles } from '@/components/inquiry-shared/inquiry-shared-script/types';
+import InquirySectionLayout from '@/components/brokerage-shared/inquiry-section-layout';
+import LoginRedirect from '@/components/brokerage-shared/login-redirect';
+import useInquiryController from '@/components/brokerage-shared/brokerage-scripts/use-inquiry-controller';
+import type { CollaborationRequest, ListingOpportunity } from '@/components/brokerage-shared/brokerage-scripts/types';
+import { displayDate, isSalesAgentRole, viewTitles } from '@/components/brokerage-shared/brokerage-scripts/types';
 
 export default function CollaborationsPage() {
   const page = useInquiryController();
   const [opportunities, setOpportunities] = useState<ListingOpportunity[]>([]);
   const [requests, setRequests] = useState<CollaborationRequest[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState('');
   const copy = viewTitles.collaborations;
 
@@ -33,8 +33,23 @@ export default function CollaborationsPage() {
   }, []);
 
   useEffect(() => {
-    if (page.user && isSalesAgentRole(page.user.role)) void loadData();
-  }, [page.user, loadData]);
+    if (!page.user || !isSalesAgentRole(page.user.role)) return;
+    let active = true;
+    getListingCollaborationData()
+      .then((data) => {
+        if (!active) return;
+        setOpportunities(data.opportunities || []);
+        setRequests(data.requests || []);
+        setMessage('');
+      })
+      .catch((error) => {
+        if (active) setMessage(apiErrorMessage(error, 'Could not load listing partnerships.'));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [page.user]);
 
   const requestJoin = async (opportunity: ListingOpportunity) => {
     const confirmation = await Swal.fire({

@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import InquiryDetailsDialog from './inquiry-details-dialog';
 import ListingConversionDialog from './listing-conversion-dialog';
-import type useInquiryController from './inquiry-shared-script/use-inquiry-controller';
-import { isBrokerRole, isSalesAgentRole, type Inquiry } from './inquiry-shared-script/types';
+import type useInquiryController from './brokerage-scripts/use-inquiry-controller';
+import { isBrokerRole, isSalesAgentRole, type Inquiry } from './brokerage-scripts/types';
 
 type InquiryDialogHostProps = { controller: ReturnType<typeof useInquiryController> };
 
 export default function InquiryDialogHost({ controller }: InquiryDialogHostProps) {
-  const { user, selectedInquiry, setSelectedInquiry, agents, confirmStatusChange, saveInquiry, reviewLead } = controller;
+  const { user, selectedInquiry, setSelectedInquiry, agents, saveInquiry, reviewLead } = controller;
   const [convertingInquiry, setConvertingInquiry] = useState<Inquiry | null>(null);
   if (!user) return null;
 
@@ -25,7 +25,6 @@ export default function InquiryDialogHost({ controller }: InquiryDialogHostProps
             setSelectedInquiry(null);
             setConvertingInquiry(inquiry);
           }}
-          onStatusChange={(inquiry, status) => void confirmStatusChange(inquiry, status)}
           onAgentChange={(inquiry, assignedAgentId) => void saveInquiry(inquiry, { assignedAgentId })}
           onDecision={(inquiry, decision) => void reviewLead(inquiry, decision)}
         />

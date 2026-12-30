@@ -22,25 +22,46 @@ class Inquiry
         $location = trim((string) ($json['location'] ?? ''));
         $budget = trim((string) ($json['budget'] ?? ''));
         $message = trim((string) ($json['message'] ?? ''));
-        $purpose = $json['purpose'] ?? 'inquiry';
-        $preferredDate = trim((string) ($json['preferredDate'] ?? ''));
-        $preferredTime = trim((string) ($json['preferredTime'] ?? ''));
         $propertyValue = $json['propertyId'] ?? '';
         $propertyId = $inquiryKind === 'buyer' && $propertyValue !== ''
             ? filter_var($propertyValue, FILTER_VALIDATE_INT)
             : null;
         $ownerType = strtolower(trim((string) ($json['propertyOwnerType'] ?? '')));
         $ownerName = trim((string) ($json['propertyOwnerName'] ?? ''));
-        $sellerPropertyType = trim((string) ($json['sellerPropertyType'] ?? ''));
-        $sellerLocation = trim((string) ($json['sellerPropertyLocation'] ?? ''));
-        $askingPriceValue = trim((string) ($json['sellerAskingPrice'] ?? ''));
+        $sellerProperties = [];
+        $rawSellerProperties = $json['sellerProperties'] ?? null;
+        if (is_array($rawSellerProperties)) {
+            foreach ($rawSellerProperties as $property) {
+                if (!is_array($property)) {
+                    continue;
+                }
+                $sellerProperties[] = [
+                    'name' => trim((string) ($property['name'] ?? '')),
+                    'type' => trim((string) ($property['type'] ?? '')),
+                    'location' => trim((string) ($property['location'] ?? '')),
+                    'askingPrice' => trim((string) ($property['askingPrice'] ?? '')),
+                ];
+            }
+        } elseif ($inquiryKind === 'seller') {
+            // Keep compatibility with older clients that submit a single offer.
+            $sellerProperties[] = [
+                'name' => trim((string) ($json['sellerPropertyName'] ?? '')),
+                'type' => trim((string) ($json['sellerPropertyType'] ?? '')),
+                'location' => trim((string) ($json['sellerPropertyLocation'] ?? '')),
+                'askingPrice' => trim((string) ($json['sellerAskingPrice'] ?? '')),
+            ];
+        }
+        $sellerProperties = array_values(array_filter($sellerProperties, function ($property) {
+            return $property['name'] !== '' || $property['type'] !== ''
+                || $property['location'] !== '' || $property['askingPrice'] !== '';
+        }));
+        $firstSellerProperty = $sellerProperties[0] ?? ['name' => '', 'type' => '', 'location' => '', 'askingPrice' => ''];
+        $sellerPropertyType = $firstSellerProperty['type'];
+        $sellerLocation = $firstSellerProperty['location'];
+        $askingPriceValue = $firstSellerProperty['askingPrice'];
 
         if (!in_array($inquiryKind, ['buyer', 'seller'], true)) {
             jsonError('Choose whether this is a buyer or seller inquiry.', 422);
-        }
-
-        if ($inquiryKind === 'buyer' && !in_array($purpose, ['inquiry', 'viewing'], true)) {
-            jsonError('Choose a valid inquiry type.', 422);
         }
 
         if ($name == '' || strlen($name) > 200 || !filter_var($email, FILTER_VALIDATE_EMAIL)
@@ -55,12 +76,19 @@ class Inquiry
         if ($inquiryKind === 'seller') {
             if (!in_array($ownerType, ['developer', 'individual'], true)
                 || $ownerName === '' || strlen($ownerName) > 255
-                || $sellerPropertyType === '' || strlen($sellerPropertyType) > 100
-                || $sellerLocation === '' || strlen($sellerLocation) > 255) {
-                jsonError('Enter the property type, location, owner name, and whether the owner is a developer or an individual.', 422);
+                || count($sellerProperties) < 1 || count($sellerProperties) > 20) {
+                jsonError('Enter the owner details and add at least one property offer (up to 20).', 422);
             }
-            if ($askingPriceValue !== '' && (!is_numeric($askingPriceValue) || (float) $askingPriceValue < 0)) {
-                jsonError('Enter a valid asking price.', 422);
+            foreach ($sellerProperties as $index => $property) {
+                if ($property['type'] === '' || strlen($property['type']) > 100
+                    || $property['location'] === '' || strlen($property['location']) > 255
+                    || strlen($property['name']) > 255) {
+                    jsonError('Each property offer needs a type and location. Property names are optional and may be up to 255 characters.', 422);
+                }
+                if ($property['askingPrice'] !== ''
+                    && (!is_numeric($property['askingPrice']) || (float) $property['askingPrice'] < 0)) {
+                    jsonError('Enter a valid asking price for property offer #' . ($index + 1) . '.', 422);
+                }
             }
         }
 
@@ -113,12 +141,18 @@ class Inquiry
 
         $detailLines = [];
         if ($inquiryKind === 'seller') {
-            $detailLines[] = "Property type: $sellerPropertyType";
             $detailLines[] = 'Owner type: ' . ($ownerType === 'developer' ? 'Company / developer' : 'Individual / non-developer');
             $detailLines[] = "Property owner: $ownerName";
-            $detailLines[] = "Property location: $sellerLocation";
-            if ($askingPriceValue !== '') {
-                $detailLines[] = "Asking price: $askingPriceValue";
+            foreach ($sellerProperties as $index => $property) {
+                $offerLabel = 'Property offer #' . ($index + 1);
+                if ($property['name'] !== '') {
+                    $detailLines[] = $offerLabel . ' name: ' . $property['name'];
+                }
+                $detailLines[] = $offerLabel . ' type: ' . $property['type'];
+                $detailLines[] = $offerLabel . ' location: ' . $property['location'];
+                if ($property['askingPrice'] !== '') {
+                    $detailLines[] = $offerLabel . ' asking price: ' . $property['askingPrice'];
+                }
             }
         } else {
             $detailLines[] = "Property interest: $interest";
@@ -127,15 +161,6 @@ class Inquiry
             }
             if ($budget != '') {
                 $detailLines[] = "Estimated budget: $budget";
-            }
-        }
-        if ($inquiryKind === 'buyer' && $purpose == 'viewing') {
-            $detailLines[] = 'Request type: property viewing';
-            if ($preferredDate != '') {
-                $detailLines[] = "Preferred viewing date: $preferredDate";
-            }
-            if ($preferredTime != '') {
-                $detailLines[] = "Preferred viewing time: $preferredTime";
             }
         }
         if ($message != '') {
@@ -177,8 +202,8 @@ class Inquiry
 
             $inquiryType = $inquiryKind === 'seller'
                 ? 'Property for sale'
-                : ($purpose == 'viewing' ? 'Viewing request' : substr($interest, 0, 50));
-            $inquiryStatus = $inquiryKind === 'buyer' && $purpose == 'viewing' ? 'viewing_requested' : 'new';
+                : substr($interest, 0, 50);
+            $inquiryStatus = 'new';
             $inquiryStmt = $conn->prepare(
                 "INSERT INTO public.client_inquiry
                     (buyer_id, property_id, assigned_agent_id, inquiry_type, inquiry_kind,
@@ -228,6 +253,30 @@ class Inquiry
             $inquiryStmt->execute();
             $inquiryId = (int) $conn->lastInsertId('public.client_inquiry_client_inquiry_id_seq');
 
+            if ($inquiryKind === 'seller') {
+                $offerStmt = $conn->prepare(
+                    "INSERT INTO public.seller_property_offer
+                        (client_inquiry_id, property_name, property_type, location, asking_price)
+                     VALUES (:inquiryId, :propertyName, :propertyType, :location, :askingPrice)"
+                );
+                foreach ($sellerProperties as $property) {
+                    $offerStmt->bindValue(':inquiryId', $inquiryId, PDO::PARAM_INT);
+                    if ($property['name'] === '') {
+                        $offerStmt->bindValue(':propertyName', null, PDO::PARAM_NULL);
+                    } else {
+                        $offerStmt->bindValue(':propertyName', $property['name']);
+                    }
+                    $offerStmt->bindValue(':propertyType', $property['type']);
+                    $offerStmt->bindValue(':location', $property['location']);
+                    if ($property['askingPrice'] === '') {
+                        $offerStmt->bindValue(':askingPrice', null, PDO::PARAM_NULL);
+                    } else {
+                        $offerStmt->bindValue(':askingPrice', $property['askingPrice']);
+                    }
+                    $offerStmt->execute();
+                }
+            }
+
             $conn->commit();
             return json_encode([
                 'success' => true,
@@ -262,6 +311,7 @@ class Inquiry
             jsonError('Listing details were not received correctly.', 422);
         }
         $inquiryId = filter_var($json['inquiryId'] ?? null, FILTER_VALIDATE_INT);
+        $offerId = filter_var($json['sellerPropertyOfferId'] ?? null, FILTER_VALIDATE_INT);
         $assignedAgentValue = $json['assignedAgentId'] ?? null;
         $requestedAgentId = $assignedAgentValue === '' || $assignedAgentValue === null
             ? null
@@ -272,8 +322,8 @@ class Inquiry
         $listPriceValue = trim((string) ($json['listPrice'] ?? ''));
         $description = trim((string) ($json['description'] ?? ''));
 
-        if (!$inquiryId || ($assignedAgentValue !== '' && $assignedAgentValue !== null && !$requestedAgentId)) {
-            jsonError('Choose a valid seller inquiry and sales agent.', 422);
+        if (!$inquiryId || !$offerId || ($assignedAgentValue !== '' && $assignedAgentValue !== null && !$requestedAgentId)) {
+            jsonError('Choose a valid seller inquiry, property offer, and sales agent.', 422);
         }
         if ($listingTitle === '' || strlen($listingTitle) > 255
             || $propertyType === '' || strlen($propertyType) > 100
@@ -306,12 +356,27 @@ class Inquiry
             if ($sellerLead['inquiry_kind'] !== 'seller' || $sellerLead['approval_status'] !== 'approved') {
                 throw new DomainException('Only broker-approved seller inquiries can be converted to a listing.');
             }
-            if ($sellerLead['property_id'] !== null) {
+            $offerStmt = $conn->prepare(
+                "SELECT seller_property_offer_id, property_name, property_type, location,
+                        asking_price, listing_property_id
+                 FROM public.seller_property_offer
+                 WHERE seller_property_offer_id = :offerId
+                   AND client_inquiry_id = :inquiryId
+                 FOR UPDATE"
+            );
+            $offerStmt->bindValue(':offerId', $offerId, PDO::PARAM_INT);
+            $offerStmt->bindValue(':inquiryId', $inquiryId, PDO::PARAM_INT);
+            $offerStmt->execute();
+            $sellerProperty = $offerStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$sellerProperty) {
+                throw new DomainException('The selected property offer no longer exists. Refresh the seller inquiry.');
+            }
+            if ($sellerProperty['listing_property_id'] !== null) {
                 $existingProperty = $conn->prepare(
                     "SELECT property_id, property_code, property_name
                      FROM public.property WHERE property_id = :propertyId"
                 );
-                $existingProperty->bindValue(':propertyId', (int) $sellerLead['property_id'], PDO::PARAM_INT);
+                $existingProperty->bindValue(':propertyId', (int) $sellerProperty['listing_property_id'], PDO::PARAM_INT);
                 $existingProperty->execute();
                 $listing = $existingProperty->fetch(PDO::FETCH_ASSOC);
                 if ($listing) {
@@ -324,7 +389,7 @@ class Inquiry
                         'propertyName' => $listing['property_name'],
                     ]);
                 }
-                throw new DomainException('This seller inquiry is linked to a property that no longer exists. Ask the broker to review it.');
+                throw new DomainException('This property offer is linked to a listing that no longer exists. Ask the broker to review it.');
             }
 
             $ownerType = strtolower((string) $sellerLead['property_owner_type']);
@@ -484,19 +549,30 @@ class Inquiry
             $ownershipStmt->execute();
 
             $linkStmt = $conn->prepare(
-                "UPDATE public.client_inquiry
-                 SET property_id = :propertyId,
-                     assigned_agent_id = :assignedAgentId
-                 WHERE client_inquiry_id = :inquiryId
-                   AND property_id IS NULL"
+                "UPDATE public.seller_property_offer
+                 SET listing_property_id = :propertyId
+                 WHERE seller_property_offer_id = :offerId
+                   AND client_inquiry_id = :inquiryId
+                   AND listing_property_id IS NULL"
             );
             $linkStmt->bindValue(':propertyId', $propertyId, PDO::PARAM_INT);
-            $linkStmt->bindValue(':assignedAgentId', $assignedAgentId, PDO::PARAM_INT);
+            $linkStmt->bindValue(':offerId', $offerId, PDO::PARAM_INT);
             $linkStmt->bindValue(':inquiryId', $inquiryId, PDO::PARAM_INT);
             $linkStmt->execute();
             if ($linkStmt->rowCount() !== 1) {
-                throw new DomainException('The seller inquiry was converted by another user. Refresh the inquiry list.');
+                throw new DomainException('This property offer was converted by another user. Refresh the seller inquiry.');
             }
+
+            $legacyInquiryLink = $conn->prepare(
+                "UPDATE public.client_inquiry
+                 SET property_id = COALESCE(property_id, :propertyId),
+                     assigned_agent_id = :assignedAgentId
+                 WHERE client_inquiry_id = :inquiryId"
+            );
+            $legacyInquiryLink->bindValue(':propertyId', $propertyId, PDO::PARAM_INT);
+            $legacyInquiryLink->bindValue(':assignedAgentId', $assignedAgentId, PDO::PARAM_INT);
+            $legacyInquiryLink->bindValue(':inquiryId', $inquiryId, PDO::PARAM_INT);
+            $legacyInquiryLink->execute();
 
             $conn->commit();
             return json_encode([
@@ -555,6 +631,22 @@ class Inquiry
                     p.property_code,
                     p.property_name,
                     p.property_type,
+                    COALESCE((
+                        SELECT json_agg(json_build_object(
+                            'seller_property_offer_id', spo.seller_property_offer_id,
+                            'property_name', spo.property_name,
+                            'property_type', spo.property_type,
+                            'location', spo.location,
+                            'asking_price', spo.asking_price,
+                            'listing_property_id', spo.listing_property_id,
+                            'listing_property_code', offer_property.property_code,
+                            'listing_property_name', offer_property.property_name
+                        ) ORDER BY spo.seller_property_offer_id)
+                        FROM public.seller_property_offer spo
+                        LEFT JOIN public.property offer_property
+                          ON offer_property.property_id = spo.listing_property_id
+                        WHERE spo.client_inquiry_id = ci.client_inquiry_id
+                    ), '[]'::json) AS seller_properties,
                     COALESCE(NULLIF(TRIM(CONCAT_WS(' ', cu.first_name, NULLIF(cu.middle_name, ''), cu.last_name)), ''), 'None') AS created_by_name,
                     CASE WHEN ru.user_id IS NULL THEN NULL ELSE TRIM(CONCAT_WS(' ', ru.first_name, NULLIF(ru.middle_name, ''), ru.last_name)) END AS reviewed_by_name,
                     TRIM(CONCAT_WS(' ', au.first_name, NULLIF(au.middle_name, ''), au.last_name)) AS assigned_agent_name
@@ -576,6 +668,21 @@ class Inquiry
         $stmt->execute();
         $inquiries = $stmt->fetchAll(PDO::FETCH_ASSOC);
         foreach ($inquiries as &$inquiry) {
+            if (is_string($inquiry['seller_properties'] ?? null)) {
+                $inquiry['seller_properties'] = json_decode($inquiry['seller_properties'], true) ?: [];
+            }
+            if (!is_array($inquiry['seller_properties'] ?? null)) {
+                $inquiry['seller_properties'] = [];
+            }
+            foreach ($inquiry['seller_properties'] as &$sellerProperty) {
+                $sellerProperty['seller_property_offer_id'] = (int) $sellerProperty['seller_property_offer_id'];
+                $sellerProperty['asking_price'] = $sellerProperty['asking_price'] === null ? null : (float) $sellerProperty['asking_price'];
+                $sellerProperty['listing_property_id'] = $sellerProperty['listing_property_id'] === null ? null : (int) $sellerProperty['listing_property_id'];
+            }
+            unset($sellerProperty);
+            if (!in_array($inquiry['inquiry_status'], ['new', 'reserved', 'closed'], true)) {
+                $inquiry['inquiry_status'] = 'new';
+            }
             $assignedAgentId = $inquiry['assigned_agent_id'] === null ? null : (int) $inquiry['assigned_agent_id'];
             $inquiry['assigned_agent_id'] = $assignedAgentId;
             $inquiry['property_id'] = $inquiry['property_id'] === null ? null : (int) $inquiry['property_id'];
@@ -630,12 +737,10 @@ class Inquiry
         }
 
         $inquiryId = filter_var($json['inquiryId'] ?? null, FILTER_VALIDATE_INT);
-        $status = $json['status'] ?? '';
         $agentValue = $json['assignedAgentId'] ?? null;
         $agentId = $agentValue === '' || $agentValue === null
             ? null
             : filter_var($agentValue, FILTER_VALIDATE_INT);
-        $allowedStatuses = ['new', 'contacted', 'viewing_requested', 'viewing_scheduled', 'closed'];
 
         if (!$inquiryId
             || ($agentValue !== '' && $agentValue !== null && !$agentId)) {
@@ -657,9 +762,6 @@ class Inquiry
             jsonError('The broker must approve this inquiry before its workflow can be updated.', 409);
         }
         $isSellerInquiry = $existingInquiry['inquiry_kind'] === 'seller';
-        if (!$isSellerInquiry && !in_array($status, $allowedStatuses, true)) {
-            jsonError('Choose a valid buyer inquiry workflow status.', 422);
-        }
         if ($isBroker) {
             $assignedToBrokerProfile = $currentAgentId !== null
                 && (int) ($existingInquiry['assigned_agent_id'] ?? 0) === $currentAgentId;
@@ -671,9 +773,6 @@ class Inquiry
             }
             if ($existingInquiry['assigned_agent_id'] === null && $agentId === null) {
                 jsonError('Choose an active listing agent to assign this inquiry.', 422);
-            }
-            if (!$isSellerInquiry && !$assignedToBrokerProfile) {
-                $status = $existingInquiry['inquiry_status'];
             }
         }
         if ($isSellerInquiry
@@ -706,18 +805,11 @@ class Inquiry
             }
         }
 
-        $sql = $isSellerInquiry
-            ? "UPDATE public.client_inquiry
-               SET assigned_agent_id = :agentId
-               WHERE client_inquiry_id = :inquiryId"
-            : "UPDATE public.client_inquiry
-               SET inquiry_status = :inquiryStatus,
-                   assigned_agent_id = :agentId
-               WHERE client_inquiry_id = :inquiryId";
-        $stmt = $conn->prepare($sql);
-        if (!$isSellerInquiry) {
-            $stmt->bindParam(':inquiryStatus', $status);
-        }
+        $stmt = $conn->prepare(
+            "UPDATE public.client_inquiry
+             SET assigned_agent_id = :agentId
+             WHERE client_inquiry_id = :inquiryId"
+        );
         if ($agentId === null) {
             $stmt->bindValue(':agentId', null, PDO::PARAM_NULL);
         } else {

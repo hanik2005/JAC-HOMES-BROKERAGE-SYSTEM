@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import type { StaffUser } from './inquiry-shared-script/types';
+import type { StaffUser } from './brokerage-scripts/types';
 
 type PortalTopbarProps = {
   user: StaffUser;

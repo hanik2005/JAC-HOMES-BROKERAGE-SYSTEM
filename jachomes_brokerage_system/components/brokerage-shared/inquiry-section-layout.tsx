@@ -1,11 +1,12 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
-import InquirySidebar from '@/components/inquiry-sidebar';
+import { useEffect, useState, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import BrokerageSidebar from '@/components/brokerage-sidebar';
 import InquiryCreateDialog from './inquiry-create-dialog';
 import ReservationCreateDialog from './reservation-create-dialog';
 import PortalTopbar from './portal-topbar';
-import { canCreateInquiry, type Agent, type InquirySection, type StaffUser } from './inquiry-shared-script/types';
+import { canCreateInquiry, isAccountingRole, type Agent, type InquirySection, type StaffUser } from './brokerage-scripts/types';
 
 type InquirySectionLayoutProps = {
   section: InquirySection;
@@ -15,9 +16,10 @@ type InquirySectionLayoutProps = {
   agents?: Agent[];
   message: string;
   loading: boolean;
-  onRefresh: () => void;
+  onRefresh?: () => void;
   onSignOut: () => void;
   children: ReactNode;
+  allowAccounting?: boolean;
 };
 
 export default function InquirySectionLayout({
@@ -31,16 +33,27 @@ export default function InquirySectionLayout({
   onRefresh,
   onSignOut,
   children,
+  allowAccounting = false,
 }: InquirySectionLayoutProps) {
   const [createDialog, setCreateDialog] = useState<'seller' | 'reservation' | null>(null);
+  const router = useRouter();
+  const accounting = isAccountingRole(user.role);
+  const sectionAllowed = canCreateInquiry(user.role) || (allowAccounting && accounting);
 
-  if (!canCreateInquiry(user.role)) {
-    return <main className="workspace-access-denied">Accounting Officer accounts are reserved for voucher work. Inquiry management is available to Administrator and Sales Agent accounts.</main>;
+  useEffect(() => {
+    if (accounting && section !== 'dashboard' && section !== 'monthly-pay') router.replace('/dashboard');
+  }, [accounting, router, section]);
+
+  if (!sectionAllowed) {
+    if (accounting) {
+      return <main className="workspace-loading"><span className="loading-spinner" />Opening accounting dashboardâ€¦</main>;
+    }
+    return <main className="workspace-access-denied">This brokerage workspace is available to Administrator and Sales Agent accounts.</main>;
   }
 
   return (
     <main className="workspace-app">
-      <InquirySidebar activeView={section} user={user} onSignOut={onSignOut} />
+      <BrokerageSidebar activeView={section} user={user} onSignOut={onSignOut} />
       <div className="workspace-main">
         <PortalTopbar user={user} title={title} />
         <div className={`workspace-content section-${section}`}>
@@ -61,18 +74,20 @@ export default function InquirySectionLayout({
                 + Record reservation
               </button>
             )}
-            <button className="workspace-refresh-button" type="button" onClick={onRefresh} disabled={loading}>
-              <span aria-hidden="true">↻</span> {loading ? 'Refreshing' : 'Refresh'}
-            </button>
+            {onRefresh && (
+              <button className="workspace-refresh-button" type="button" onClick={onRefresh} disabled={loading}>
+                <span aria-hidden="true">↻</span> {loading ? 'Refreshing' : 'Refresh'}
+              </button>
+            )}
             </div>
           </section>
           {message && <div className="workspace-error-banner" role="alert">{message}</div>}
           {children}
-          <footer className="workspace-footer"><span>JAC Homes Realty · Brokerage system</span><span>{section === 'seller-inquiries' ? 'Seller property leads' : 'Buyer inquiry management'}</span></footer>
+          <footer className="workspace-footer"><span>JAC Homes Realty · Brokerage system</span><span>{section === 'seller-inquiries' ? 'Seller property leads' : 'Brokerage management'}</span></footer>
         </div>
       </div>
-      {createDialog === 'seller' && <InquiryCreateDialog user={user} agents={agents} onClose={() => setCreateDialog(null)} onCreated={onRefresh} />}
-      {createDialog === 'reservation' && <ReservationCreateDialog user={user} onClose={() => setCreateDialog(null)} onCreated={onRefresh} />}
+      {createDialog === 'seller' && <InquiryCreateDialog user={user} agents={agents} onClose={() => setCreateDialog(null)} onCreated={() => onRefresh?.()} />}
+      {createDialog === 'reservation' && <ReservationCreateDialog user={user} onClose={() => setCreateDialog(null)} onCreated={() => onRefresh?.()} />}
     </main>
   );
 }

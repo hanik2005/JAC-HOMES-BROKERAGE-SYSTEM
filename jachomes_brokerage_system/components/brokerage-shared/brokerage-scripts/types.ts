@@ -29,12 +29,24 @@ export type Inquiry = {
   seller_property_type: string | null;
   seller_property_location: string | null;
   seller_asking_price: number | null;
+  seller_properties: SellerPropertyOffer[];
   created_by_name: string;
   reviewed_by_name: string | null;
   reviewed_at: string | null;
   rejection_reason: string | null;
   assigned_agent_name: string | null;
   can_edit: boolean;
+};
+
+export type SellerPropertyOffer = {
+  seller_property_offer_id: number;
+  property_name: string | null;
+  property_type: string;
+  location: string;
+  asking_price: number | null;
+  listing_property_id: number | null;
+  listing_property_code: string | null;
+  listing_property_name: string | null;
 };
 
 export type Agent = { agent_id: number; agent_name: string };
@@ -61,6 +73,11 @@ export type Reservation = {
   expiry_date: string | null;
   reservation_status: string;
   remarks: string | null;
+  contract_type: 'contract_to_sell' | 'contract_of_sale' | 'pending' | null;
+  contract_price: number | null;
+  monthly_installment_amount: number | null;
+  installment_count: number | null;
+  first_payment_due_date: string | null;
   buyer_name: string;
   email: string;
   phone_number: string;
@@ -74,7 +91,32 @@ export type Reservation = {
   assigned_agent_name: string;
 };
 
-export type InquirySection = 'overview' | 'new' | 'seller-inquiries' | 'followup' | 'viewings' | 'approvals' | 'reservations' | 'collaborations';
+export type PaymentScheduleItem = {
+  schedule_id: number;
+  reservation_id: number;
+  installment_number: number;
+  due_date: string;
+  amount: number;
+  payment_status: 'pending' | 'paid' | 'overdue';
+  paid_date: string | null;
+  payment_reference: string | null;
+  payment_notes: string | null;
+  paid_at: string | null;
+  buyer_name: string;
+  email: string;
+  phone_number: string;
+  property_code: string;
+  property_name: string;
+  property_title: string;
+  contract_type: 'contract_to_sell' | 'contract_of_sale' | 'pending' | null;
+  contract_price: number | null;
+  monthly_installment_amount: number | null;
+  installment_count: number | null;
+  assigned_agent_name: string;
+  paid_by_name: string | null;
+};
+
+export type InquirySection = 'dashboard' | 'overview' | 'new' | 'seller-inquiries' | 'approvals' | 'reservations' | 'monthly-pay' | 'collaborations';
 
 export type ListingOpportunity = {
   client_inquiry_id: number;
@@ -105,34 +147,33 @@ export const isSalesAgentRole = (role: string) => {
 
 export const canCreateInquiry = (role: string) => isBrokerRole(role) || isSalesAgentRole(role);
 
+export const isAccountingRole = (role: string) => {
+  const normalizedRole = role.trim().toLowerCase();
+  return normalizedRole.includes('accounting') || normalizedRole.includes('voucher');
+};
+
 export const statusLabels: Record<string, string> = {
-  new: 'New',
-  contacted: 'Contacted',
-  viewing_requested: 'Viewing requested',
-  viewing_scheduled: 'Viewing scheduled',
+  new: 'New lead',
+  reserved: 'Reserved',
   closed: 'Closed',
 };
 
 export const viewTitles: Record<InquirySection, { title: string; description: string }> = {
+  dashboard: {
+    title: 'Accounting dashboard',
+    description: 'Review payment activity and upcoming buyer installments.',
+  },
   overview: {
-    title: 'Inquiry overview',
-    description: 'Review new buyer interest and move each inquiry to the next step.',
+    title: 'Brokerage overview',
+    description: 'Review new leads, property reservations, and the team’s next priorities.',
   },
   new: {
-    title: 'Buyer inquiries',
-    description: 'Review approved buyer leads and update the assigned buyer workflow.',
+    title: 'New leads',
+    description: 'Review approved buyer leads and reserve a property when the buyer is ready.',
   },
   'seller-inquiries': {
     title: 'Seller inquiries',
     description: 'Review property offers, ownership details, and listing assignment.',
-  },
-  followup: {
-    title: 'Agent follow-up',
-    description: 'Keep track of buyer and seller leads already assigned to a JAC Homes agent.',
-  },
-  viewings: {
-    title: 'Viewing requests',
-    description: 'Coordinate a viewing request and confirm the schedule with the buyer.',
   },
   approvals: {
     title: 'Inquiry approvals',
@@ -141,6 +182,10 @@ export const viewTitles: Record<InquirySection, { title: string; description: st
   reservations: {
     title: 'Property reservations',
     description: 'Record a buyer reservation against an assigned available property.',
+  },
+  'monthly-pay': {
+    title: 'Monthly pay',
+    description: 'View monthly payment records for reserved and sold properties.',
   },
   collaborations: {
     title: 'Listing partnerships',

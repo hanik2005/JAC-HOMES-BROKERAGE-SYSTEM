@@ -5,7 +5,7 @@ import Swal from 'sweetalert2';
 import { apiErrorMessage } from '@/api_func_js/common';
 import { getSession, signIn, signOut } from '@/api_func_js/login';
 import { getInquiries, reviewInquiry as submitInquiryReview, updateInquiry } from '@/api_func_js/inquiry';
-import { canCreateInquiry, statusLabels, type Agent, type Inquiry, type StaffUser } from './types';
+import { canCreateInquiry, isAccountingRole, type Agent, type Inquiry, type StaffUser } from './types';
 
 export default function useInquiryController() {
   const [user, setUser] = useState<StaffUser | null>(null);
@@ -48,7 +48,7 @@ export default function useInquiryController() {
         if (result.user && canCreateInquiry(result.user.role)) {
           void loadInquiries();
         } else if (result.user) {
-          setSessionMessage('Accounting Officer accounts are for voucher work. Inquiry access is for the Administrator and Sales Agent roles.');
+          setSessionMessage('Accounting Officer accounts can use the monthly pay area. Lead management is available to Administrator and Sales Agent accounts.');
         }
       })
       .catch((error: unknown) => {
@@ -74,6 +74,11 @@ export default function useInquiryController() {
       inquiry.property_name || '',
       inquiry.seller_property_type || '',
       inquiry.seller_property_location || '',
+      ...inquiry.seller_properties.flatMap((property) => [
+        property.property_name || '',
+        property.property_type,
+        property.location,
+      ]),
       inquiry.property_owner_name || '',
       inquiry.inquiry_type,
       inquiry.inquiry_kind,
@@ -97,7 +102,11 @@ export default function useInquiryController() {
         return;
       }
       setUser(result.user);
-      await loadInquiries();
+      if (canCreateInquiry(result.user.role)) {
+        await loadInquiries();
+      } else if (isAccountingRole(result.user.role)) {
+        setSessionMessage('');
+      }
     } catch (error) {
       setSessionMessage(apiErrorMessage(error, 'Could not sign in. Check the API connection and account details.'));
     } finally {
@@ -116,12 +125,11 @@ export default function useInquiryController() {
     }
   };
 
-  const saveInquiry = async (inquiry: Inquiry, changes: { status?: string; assignedAgentId?: number | null }) => {
+  const saveInquiry = async (inquiry: Inquiry, changes: { assignedAgentId: number | null }) => {
     try {
       await updateInquiry({
         inquiryId: inquiry.client_inquiry_id,
-        status: changes.status || inquiry.inquiry_status,
-        assignedAgentId: changes.assignedAgentId === undefined ? inquiry.assigned_agent_id : changes.assignedAgentId,
+        assignedAgentId: changes.assignedAgentId,
       });
       await loadInquiries();
       await Swal.fire({
@@ -140,19 +148,6 @@ export default function useInquiryController() {
         confirmButtonColor: '#557d1b',
       });
     }
-  };
-
-  const confirmStatusChange = async (inquiry: Inquiry, status: string) => {
-    const result = await Swal.fire({
-      title: 'Update inquiry stage?',
-      text: `Move this inquiry to “${statusLabels[status]}”?`,
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonText: 'Save stage',
-      cancelButtonText: 'Keep current stage',
-      confirmButtonColor: '#557d1b',
-    });
-    if (result.isConfirmed) await saveInquiry(inquiry, { status });
   };
 
   const reviewLead = async (inquiry: Inquiry, decision: 'approved' | 'rejected') => {
@@ -228,7 +223,6 @@ export default function useInquiryController() {
     handleSignIn,
     handleSignOut,
     saveInquiry,
-    confirmStatusChange,
     reviewLead,
   };
 }
