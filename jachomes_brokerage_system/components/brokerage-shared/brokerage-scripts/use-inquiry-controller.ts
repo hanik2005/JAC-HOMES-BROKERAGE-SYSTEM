@@ -48,7 +48,7 @@ export default function useInquiryController() {
         if (result.user && canCreateInquiry(result.user.role)) {
           void loadInquiries();
         } else if (result.user) {
-          setSessionMessage('Accounting Officer accounts can use the monthly pay area. Lead management is available to Administrator and Sales Agent accounts.');
+          setSessionMessage('Accounting Officer accounts can use the accounting dashboard, payment schedules, and accounts payable. Lead management is available to Administrator and Sales Agent accounts.');
         }
       })
       .catch((error: unknown) => {

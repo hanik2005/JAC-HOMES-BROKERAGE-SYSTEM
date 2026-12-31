@@ -145,7 +145,7 @@ function requireAccountingOfficer($conn)
     requireSignedIn($conn);
     $roleName = currentStaffRole($conn);
     if (!isAccountingRoleName($roleName)) {
-        jsonError('Only the Accounting Officer can record buyer installment payments.', 403);
+        jsonError('Only the Accounting Officer can manage accounting payment records.', 403);
     }
     return $roleName;
 }

@@ -41,7 +41,7 @@ export default function InquirySectionLayout({
   const sectionAllowed = canCreateInquiry(user.role) || (allowAccounting && accounting);
 
   useEffect(() => {
-    if (accounting && section !== 'dashboard' && section !== 'monthly-pay') router.replace('/dashboard');
+    if (accounting && !['dashboard', 'monthly-pay', 'accounts-payable'].includes(section)) router.replace('/dashboard');
   }, [accounting, router, section]);
 
   if (!sectionAllowed) {

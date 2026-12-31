@@ -590,7 +590,7 @@ export default function PublicSite() {
             <span className="contact-kicker">Get in touch</span>
             <h2>Let’s find your next home.</h2>
             <p>{inquiryKind === 'buyer' ? 'Share your preferred location, budget and property type so our team can help you explore options.' : 'Share your property type, ownership details and location so the broker can review your listing.'}</p>
-            <div className="contact-detail"><span className="contact-detail-icon">✦</span><div><b>Buyer process</b><small>New lead · Property reservation · Monthly pay</small></div></div>
+            <div className="contact-detail"><span className="contact-detail-icon">✦</span><div><b>Buyer process</b><small>New lead · Property reservation · Contract payment schedule</small></div></div>
             <div className="contact-detail"><span className="contact-detail-icon">⌂</span><div><b>JAC Homes Realty</b><small>Property guidance for your next step.</small></div></div>
             <p className="privacy-note"><b>Privacy</b><br />Your contact information is used to handle your property inquiry.</p>
           </aside>

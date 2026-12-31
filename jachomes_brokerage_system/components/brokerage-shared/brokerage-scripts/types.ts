@@ -75,9 +75,11 @@ export type Reservation = {
   remarks: string | null;
   contract_type: 'contract_to_sell' | 'contract_of_sale' | 'pending' | null;
   contract_price: number | null;
-  monthly_installment_amount: number | null;
+  installment_amount: number | null;
   installment_count: number | null;
   first_payment_due_date: string | null;
+  payment_frequency: PaymentFrequency | null;
+  second_monthly_payment_day: number | null;
   buyer_name: string;
   email: string;
   phone_number: string;
@@ -97,7 +99,9 @@ export type PaymentScheduleItem = {
   installment_number: number;
   due_date: string;
   amount: number;
-  payment_status: 'pending' | 'paid' | 'overdue';
+  amount_paid: number;
+  balance_due: number;
+  payment_status: 'pending' | 'partial' | 'paid' | 'overdue';
   paid_date: string | null;
   payment_reference: string | null;
   payment_notes: string | null;
@@ -110,13 +114,36 @@ export type PaymentScheduleItem = {
   property_title: string;
   contract_type: 'contract_to_sell' | 'contract_of_sale' | 'pending' | null;
   contract_price: number | null;
-  monthly_installment_amount: number | null;
+  installment_amount: number | null;
   installment_count: number | null;
+  payment_frequency: PaymentFrequency | null;
+  second_monthly_payment_day: number | null;
   assigned_agent_name: string;
   paid_by_name: string | null;
 };
 
-export type InquirySection = 'dashboard' | 'overview' | 'new' | 'seller-inquiries' | 'approvals' | 'reservations' | 'monthly-pay' | 'collaborations';
+export type PaymentFrequency = 'weekly' | 'biweekly' | 'twice_monthly' | 'monthly';
+
+export type AccountsPayableItem = {
+  payable_id: number;
+  payee_type: 'seller' | 'developer' | 'vendor' | 'agent' | 'other';
+  payee_name: string;
+  property_reference: string | null;
+  description: string;
+  amount_due: number;
+  amount_paid: number;
+  balance_due: number;
+  due_date: string;
+  payable_status: 'pending' | 'partial' | 'paid' | 'overdue';
+  created_at: string;
+  latest_paid_date: string | null;
+  latest_payment_reference: string | null;
+  latest_payment_notes: string | null;
+  paid_by_name: string | null;
+  payment_count: number;
+};
+
+export type InquirySection = 'dashboard' | 'overview' | 'new' | 'seller-inquiries' | 'approvals' | 'reservations' | 'monthly-pay' | 'accounts-payable' | 'collaborations';
 
 export type ListingOpportunity = {
   client_inquiry_id: number;
@@ -184,8 +211,12 @@ export const viewTitles: Record<InquirySection, { title: string; description: st
     description: 'Record a buyer reservation against an assigned available property.',
   },
   'monthly-pay': {
-    title: 'Monthly pay',
-    description: 'View monthly payment records for reserved and sold properties.',
+    title: 'Payment schedules',
+    description: 'Track buyer installments and receipts according to the contract terms.',
+  },
+  'accounts-payable': {
+    title: 'Accounts payable',
+    description: 'Track amounts JAC Homes owes to sellers, developers, agents, and vendors.',
   },
   collaborations: {
     title: 'Listing partnerships',

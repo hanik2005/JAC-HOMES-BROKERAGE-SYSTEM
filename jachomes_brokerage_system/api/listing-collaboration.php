@@ -6,12 +6,12 @@ class ListingCollaboration
     private function requireAgent($conn)
     {
         $roleName = requireInquiryStaff($conn);
-        if (!isSalesAgentRoleName($roleName)) {
-            jsonError('Listing collaboration decisions are handled by the assigned sales agent.', 403);
+        if (!isSalesAgentRoleName($roleName) && !isBrokerRoleName($roleName)) {
+            jsonError('Listing partnerships are available to Broker, Administrator, and Sales Agent accounts.', 403);
         }
         $agentId = currentAgentId($conn);
         if ($agentId === null) {
-            jsonError('This sales agent account is not linked to an active agent profile.', 403);
+            jsonError('This account must be linked to an active agent profile before it can manage listing partnerships.', 403);
         }
         return $agentId;
     }

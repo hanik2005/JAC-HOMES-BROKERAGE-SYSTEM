@@ -1,6 +1,6 @@
 # JAC Homes Brokerage System
 
-The brokerage workspace handles buyer and seller leads, property reservations, and monthly pay navigation. Visitors can submit buyer or seller leads without an account. New leads wait for Administrator (broker) review, and Sales Agents handle leads assigned to them. Accounting Officer accounts can open the monthly pay area.
+The brokerage workspace handles buyer and seller leads, property reservations, and accounting. Visitors can submit buyer or seller leads without an account. New leads wait for Administrator (broker) review, and Sales Agents handle leads assigned to them. Accounting Officers have an accounting dashboard, contract payment schedules for buyer receivables, and a separate Accounts Payable ledger.
 
 ## Run the web app
 
@@ -9,11 +9,11 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:3000` for the public site. Staff sign-in is at `/login`, and the brokerage overview is at `/overview`. New leads are at `/inquiries`, reservations are at `/reservations`, and monthly pay is at `/monthly-pay`. Seller leads, broker approvals, and listing partnerships are in the Inquiries sidebar dropdown. Monthly payment records are not connected to an API yet.
+Open `http://localhost:3000` for the public site. Staff sign-in is at `/login`, and the brokerage overview is at `/overview`. New leads are at `/inquiries`, reservations are at `/reservations`, and contract payment schedules are at `/monthly-pay`. Accounting Officers also have `/dashboard` and `/accounts-payable`. Seller leads, broker approvals, and listing partnerships are in the Inquiries sidebar dropdown.
 
 ## Run the PHP API with standalone PHP
 
-The Axios functions in `api_func_js/` call the PHP files using the POS_AR_SYSTEM `operation` and `json` request format. Sign-in functions are in `login.ts`, inquiry functions are in `inquiry.ts`, public property functions are in `properties.ts`, and shared request handling is in `common.ts`. `legacy-api-exports.ts` preserves exports for older imports. `api/database-health.php` provides a GET `checkConnection` operation for checking PostgreSQL connectivity.
+The Axios functions in `api_func_js/` call the PHP files using the POS_AR_SYSTEM `operation` and `json` request format. Sign-in functions are in `login.ts`, inquiry and reservation functions are in `inquiry.ts`, Accounts Payable functions are in `payables.ts`, public property functions are in `properties.ts`, and shared request handling is in `common.ts`. `legacy-api-exports.ts` preserves exports for older imports. `api/database-health.php` provides a GET `checkConnection` operation for checking PostgreSQL connectivity.
 
 Start the built-in PHP development server from the directory containing `jachomes_brokerage_system`, so the API URL matches `api_func_js/config.ts`:
 
@@ -64,8 +64,9 @@ psql -h localhost -p 5432 -U postgres -d jac_homes_realty -f 'D:\PROJECTS\CAPSTO
 psql -h localhost -p 5432 -U postgres -d jac_homes_realty -f 'D:\PROJECTS\CAPSTONE\JAC-HOMES BROKERAGE SYSTEM\jachomes_brokerage_system\api\migrations\20261229_listing_collaboration.sql'
 psql -h localhost -p 5432 -U postgres -d jac_homes_realty -f 'D:\PROJECTS\CAPSTONE\JAC-HOMES BROKERAGE SYSTEM\jachomes_brokerage_system\api\migrations\20261230_seller_property_offers.sql'
 psql -h localhost -p 5432 -U postgres -d jac_homes_realty -f 'D:\PROJECTS\CAPSTONE\JAC-HOMES BROKERAGE SYSTEM\jachomes_brokerage_system\api\migrations\20261230_z_reservation_payment_schedule.sql'
+psql -h localhost -p 5432 -U postgres -d jac_homes_realty -f 'D:\PROJECTS\CAPSTONE\JAC-HOMES BROKERAGE SYSTEM\jachomes_brokerage_system\api\migrations\20261231_contract_installments_and_accounts_payable.sql'
 ```
 
 Public inquiries store `None` as the creator in the staff list. Staff-created inquiries record the signed-in staff name; sales agents can add individual seller leads, while developer seller leads remain broker-managed. Staff reservations create a `property_reservation` row and set the property's status to reserved. Brokers can record reservations across eligible inventory; sales agents can reserve developer or individual properties assigned to them. Sales agents can request to co-list approved individual seller leads; the assigned listing agent must approve each request before the co-agent can see the seller's contact information.
 
-Reservations can store a Contract to Sell or Contract of Sale, negotiated contract price, monthly installment amount, number of payments, and first due date. When all monthly terms are supplied, the API creates each monthly due record. Accounting Officers can record the date received and receipt or voucher reference in Monthly Pay; overdue state is calculated from the due date.
+Reservations can store a Contract to Sell or Contract of Sale, negotiated contract price, installment amount, installment count, frequency (weekly, every two weeks, twice monthly, or monthly), and first due date. Twice-monthly schedules use the first due date's day of the month and a separately entered second due day. The API creates a dated installment for each contract payment. Accounting Officers can record full or partial receipts, dates, and receipt references under Payment Schedules. Accounts Payable separately records amounts JAC Homes owes to sellers, developers, agents, and vendors, including partial payouts and voucher references. Overdue state is calculated from the due date.

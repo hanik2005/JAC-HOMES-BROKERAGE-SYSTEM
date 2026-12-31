@@ -8,7 +8,7 @@ import InquirySectionLayout from '@/components/brokerage-shared/inquiry-section-
 import LoginRedirect from '@/components/brokerage-shared/login-redirect';
 import useInquiryController from '@/components/brokerage-shared/brokerage-scripts/use-inquiry-controller';
 import type { CollaborationRequest, ListingOpportunity } from '@/components/brokerage-shared/brokerage-scripts/types';
-import { displayDate, isSalesAgentRole, viewTitles } from '@/components/brokerage-shared/brokerage-scripts/types';
+import { displayDate, isBrokerRole, isSalesAgentRole, viewTitles } from '@/components/brokerage-shared/brokerage-scripts/types';
 
 export default function CollaborationsPage() {
   const page = useInquiryController();
@@ -33,7 +33,7 @@ export default function CollaborationsPage() {
   }, []);
 
   useEffect(() => {
-    if (!page.user || !isSalesAgentRole(page.user.role)) return;
+    if (!page.user || (!isSalesAgentRole(page.user.role) && !isBrokerRole(page.user.role))) return;
     let active = true;
     getListingCollaborationData()
       .then((data) => {
@@ -93,7 +93,7 @@ export default function CollaborationsPage() {
 
   if (!page.sessionReady) return <main className="workspace-loading"><span className="loading-spinner" />Checking staff sign-in…</main>;
   if (!page.user) return <LoginRedirect />;
-  if (!isSalesAgentRole(page.user.role)) return <main className="workspace-access-denied" role="alert">Listing partnership decisions belong to the assigned sales agent. Sign in with a sales agent account to request or review co-listing.</main>;
+  if (!isSalesAgentRole(page.user.role) && !isBrokerRole(page.user.role)) return <main className="workspace-access-denied" role="alert">Listing partnerships are available to Broker, Administrator, and Sales Agent accounts.</main>;
 
   return (
     <InquirySectionLayout

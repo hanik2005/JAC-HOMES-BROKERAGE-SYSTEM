@@ -1,5 +1,6 @@
 import type { Inquiry, InquirySection } from './brokerage-scripts/types';
 import { approvalStatusLabels, displayDate, statusLabels, viewTitles } from './brokerage-scripts/types';
+import TablePagination, { useTablePagination } from './table-pagination';
 
 type InquiryListProps = {
   activeView: InquirySection;
@@ -28,6 +29,7 @@ export default function InquiryList({
 }: InquiryListProps) {
   const title = activeView === 'overview' ? 'Recent buyer and seller inquiries' : viewTitles[activeView].title;
   const emptyColumns = inquiryKind === 'buyer' ? 8 : inquiryKind === 'seller' ? 11 : 9;
+  const { page, pageCount, pageItems, pageSize, setPage } = useTablePagination(inquiries);
 
   return (
     <section className={`inquiry-table-panel inquiry-table-panel-${inquiryKind}`}>
@@ -44,7 +46,7 @@ export default function InquiryList({
           <span aria-hidden="true">⌕</span>
           <input
             value={search}
-            onChange={(event) => onSearchChange(event.target.value)}
+            onChange={(event) => { setPage(1); onSearchChange(event.target.value); }}
             placeholder={inquiryKind === 'seller' ? 'Search seller, property or agent' : 'Search client, property or agent'}
           />
         </label>
@@ -55,7 +57,7 @@ export default function InquiryList({
             <>
               <thead><tr><th>BUYER / CONTACT</th><th>PROPERTY INTEREST</th><th>DATE RECEIVED</th><th>ADDED BY</th><th>ASSIGNED AGENT</th><th>REVIEW</th><th>LEAD STATUS</th><th>ACTION</th></tr></thead>
               <tbody>
-                {inquiries.map((inquiry) => (
+                {pageItems.map((inquiry) => (
                   <tr key={inquiry.client_inquiry_id}>
                     <td><div className="buyer-cell"><span className="buyer-initials" aria-hidden="true">{initials(inquiry.buyer_name)}</span><div><b>{inquiry.buyer_name}</b><small>{inquiry.email}</small><small>{inquiry.phone_number}</small></div></div></td>
                     <td><b className="table-property-name">{inquiry.property_name || inquiry.inquiry_type || 'General inquiry'}</b><small className="table-subline">{inquiry.property_code || inquiry.inquiry_message?.split('\n').find((line) => line.startsWith('Preferred location:'))?.replace('Preferred location: ', '') || 'No specific listing selected'}</small></td>
@@ -78,7 +80,7 @@ export default function InquiryList({
             <>
               <thead><tr><th>SELLER / CONTACT</th><th>PROPERTY OFFER</th><th>OWNER TYPE</th><th>LOCATION</th><th>ASKING PRICE</th><th>DATE RECEIVED</th><th>ADDED BY</th><th>LISTING AGENT</th><th>REVIEW</th><th>LISTING</th><th>ACTION</th></tr></thead>
               <tbody>
-                {inquiries.map((inquiry) => (
+                {pageItems.map((inquiry) => (
                   <tr key={inquiry.client_inquiry_id}>
                     <td><div className="buyer-cell"><span className="buyer-initials" aria-hidden="true">{initials(inquiry.buyer_name)}</span><div><b>{inquiry.buyer_name}</b><small>{inquiry.email}</small><small>{inquiry.phone_number}</small><small>Facebook: {inquiry.facebook_name || 'Not provided'}</small></div></div></td>
                     <td><b className="table-property-name">{inquiry.seller_properties[0]?.property_name || inquiry.seller_properties[0]?.property_type || inquiry.seller_property_type || 'Property offered for sale'}{inquiry.seller_properties.length > 1 ? ` + ${inquiry.seller_properties.length - 1} more` : ''}</b><small className="table-subline">Owner: {inquiry.property_owner_name || 'Not provided'}</small></td>
@@ -99,7 +101,7 @@ export default function InquiryList({
             <>
               <thead><tr><th>CLIENT</th><th>INQUIRY</th><th>PROPERTY DETAILS</th><th>DATE RECEIVED</th><th>ADDED BY</th><th>HANDLED BY</th><th>BROKER REVIEW</th><th>BUYER WORKFLOW</th><th>ACTION</th></tr></thead>
               <tbody>
-                {inquiries.map((inquiry) => (
+                {pageItems.map((inquiry) => (
                   <tr key={inquiry.client_inquiry_id}>
                     <td><div className="buyer-cell"><span className="buyer-initials" aria-hidden="true">{initials(inquiry.buyer_name)}</span><div><b>{inquiry.buyer_name}</b><small>{inquiry.email}</small></div></div></td>
                     <td><span className={`inquiry-kind inquiry-kind-${inquiry.inquiry_kind}`}>{inquiry.inquiry_kind === 'seller' ? 'Seller' : 'Buyer'}</span></td>
@@ -119,9 +121,10 @@ export default function InquiryList({
         </table>
       </div>
       <div className="inquiry-table-footer">
-        <span>Showing {inquiries.length} of {totalCount} inquiries</span>
+        <span>{totalCount} total inquiries</span>
         <span>Public inquiries show None in the Added by column.</span>
       </div>
+      <TablePagination itemCount={inquiries.length} page={page} pageCount={pageCount} pageSize={pageSize} onPageChange={setPage} />
     </section>
   );
 }

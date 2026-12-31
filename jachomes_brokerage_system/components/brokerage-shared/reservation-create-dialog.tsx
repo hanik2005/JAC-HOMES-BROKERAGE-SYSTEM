@@ -19,6 +19,7 @@ export default function ReservationCreateDialog({ user, inquiry, onClose, onCrea
   const [saving, setSaving] = useState(false);
   const [loadMessage, setLoadMessage] = useState('');
   const [selectedPropertyId, setSelectedPropertyId] = useState('');
+  const [paymentFrequency, setPaymentFrequency] = useState('monthly');
 
   useEffect(() => {
     let active = true;
@@ -34,15 +35,17 @@ export default function ReservationCreateDialog({ user, inquiry, onClose, onCrea
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
-    const monthlyPaymentAmount = String(values.get('monthlyPaymentAmount') || '');
+    const installmentAmount = String(values.get('installmentAmount') || '');
     const installmentCount = String(values.get('installmentCount') || '');
     const firstPaymentDueDate = String(values.get('firstPaymentDueDate') || '');
-    const hasMonthlyTerms = Boolean(monthlyPaymentAmount || installmentCount || firstPaymentDueDate);
-    if (hasMonthlyTerms && (!monthlyPaymentAmount || !installmentCount || !firstPaymentDueDate)) {
+    const secondMonthlyPaymentDay = String(values.get('secondMonthlyPaymentDay') || '');
+    const hasPaymentTerms = Boolean(installmentAmount || installmentCount || firstPaymentDueDate);
+    if (hasPaymentTerms && (!installmentAmount || !installmentCount || !firstPaymentDueDate
+      || (paymentFrequency === 'twice_monthly' && !secondMonthlyPaymentDay))) {
       await Swal.fire({
         icon: 'warning',
-        title: 'Complete the monthly payment terms',
-        text: 'Enter the installment amount, number of monthly payments, and first due date together. Leave all three blank if the schedule is not finalized yet.',
+        title: 'Complete the contract payment terms',
+        text: 'Enter an installment amount, installment count, and first due date together. Twice-monthly terms also need a second due day. Leave the schedule fields blank until terms are agreed.',
         confirmButtonColor: '#557d1b',
       });
       return;
@@ -60,9 +63,11 @@ export default function ReservationCreateDialog({ user, inquiry, onClose, onCrea
         expiryDate: String(values.get('expiryDate') || ''),
         contractType: String(values.get('contractType') || '') as 'contract_to_sell' | 'contract_of_sale' | 'pending',
         contractPrice: String(values.get('contractPrice') || ''),
-        monthlyPaymentAmount,
+        installmentAmount,
         installmentCount,
         firstPaymentDueDate,
+        paymentFrequency: hasPaymentTerms ? paymentFrequency as 'weekly' | 'biweekly' | 'twice_monthly' | 'monthly' : undefined,
+        secondMonthlyPaymentDay: hasPaymentTerms && paymentFrequency === 'twice_monthly' ? secondMonthlyPaymentDay : undefined,
         remarks: String(values.get('remarks') || ''),
       });
       onClose();
@@ -137,10 +142,12 @@ export default function ReservationCreateDialog({ user, inquiry, onClose, onCrea
           <label className="workspace-field"><span>Reservation / initial amount</span><input className="form-control" name="reservationAmount" type="number" min="0" step="0.01" /></label>
           <label className="workspace-field"><span>Reservation expiry</span><input className="form-control" name="expiryDate" type="date" /></label>
           <div className="payment-terms-form inquiry-create-message">
-            <div><b>Monthly installment schedule</b><small>Enter all three terms to create due dates for Accounting. Leave all blank until agreed.</small></div>
-            <label className="workspace-field"><span>Monthly payment amount</span><input className="form-control" name="monthlyPaymentAmount" type="number" min="0.01" step="0.01" placeholder="PHP per month" /></label>
-            <label className="workspace-field"><span>Number of monthly payments</span><input className="form-control" name="installmentCount" type="number" min="1" max="600" step="1" placeholder="Number of months" /></label>
+            <div><b>Contract installment terms</b><small>Set these from the agreed Contract to Sell or Contract of Sale. Leave the schedule blank if payment terms are not finalized.</small></div>
+            <label className="workspace-field"><span>Amount per installment</span><input className="form-control" name="installmentAmount" type="number" min="0.01" step="0.01" placeholder="PHP per installment" /></label>
+            <label className="workspace-field"><span>Number of installments</span><input className="form-control" name="installmentCount" type="number" min="1" max="600" step="1" placeholder="Total payments" /></label>
+            <label className="workspace-field"><span>Payment frequency</span><select className="form-select" name="paymentFrequency" value={paymentFrequency} onChange={(event) => setPaymentFrequency(event.target.value)}><option value="weekly">Weekly</option><option value="biweekly">Every 2 weeks</option><option value="twice_monthly">Twice monthly</option><option value="monthly">Monthly</option></select></label>
             <label className="workspace-field"><span>First payment due date</span><input className="form-control" name="firstPaymentDueDate" type="date" /></label>
+            {paymentFrequency === 'twice_monthly' && <label className="workspace-field"><span>Second due day of month</span><input className="form-control" name="secondMonthlyPaymentDay" type="number" min="1" max="31" step="1" defaultValue="15" /><small>The first due date sets the first recurring due day; this sets the second.</small></label>}
           </div>
           <label className="workspace-field inquiry-create-message"><span>Reservation notes</span><textarea className="form-control" name="remarks" rows={3} maxLength={4000} /></label>
           <div className="inquiry-create-actions">

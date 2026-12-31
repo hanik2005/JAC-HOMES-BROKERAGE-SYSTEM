@@ -1,7 +1,7 @@
 import axios from "axios";
 import { baseAPI } from "./config";
 import { postOperation } from "./common";
-import type { Agent, CollaborationRequest, Inquiry, ListingOpportunity, PaymentScheduleItem, Reservation, ReservationProperty } from "@/components/brokerage-shared/brokerage-scripts/types";
+import type { Agent, CollaborationRequest, Inquiry, ListingOpportunity, PaymentFrequency, PaymentScheduleItem, Reservation, ReservationProperty } from "@/components/brokerage-shared/brokerage-scripts/types";
 
 export const createInquiry = (inquiry: Record<string, unknown>) =>
   postOperation("inquiries.php", "createInquiry", inquiry);
@@ -84,26 +84,32 @@ export const createReservation = (reservation: {
   expiryDate?: string;
   contractType: 'contract_to_sell' | 'contract_of_sale' | 'pending';
   contractPrice?: string;
-  monthlyPaymentAmount?: string;
+  installmentAmount?: string;
   installmentCount?: string;
   firstPaymentDueDate?: string;
+  paymentFrequency?: PaymentFrequency;
+  secondMonthlyPaymentDay?: string;
   remarks?: string;
 }) => postOperation("reservations.php", "createReservation", reservation);
 
-export const getMonthlyPayments = async (): Promise<PaymentScheduleItem[]> => {
+export const getPaymentSchedules = async (): Promise<PaymentScheduleItem[]> => {
   const response = await axios.get<PaymentScheduleItem[]>(`${baseAPI}/reservations.php`, {
-    params: { operation: "getMonthlyPayments" },
+    params: { operation: "getPaymentSchedules" },
     withCredentials: true,
   });
   return response.data;
 };
 
-export const recordMonthlyPayment = (payment: {
+export const recordInstallmentPayment = (payment: {
   scheduleId: number;
+  amountReceived: string;
   paidDate: string;
   paymentReference?: string;
   paymentNotes?: string;
-}) => postOperation<{ success: boolean; scheduleId: number }>("reservations.php", "recordMonthlyPayment", payment);
+}) => postOperation<{ success: boolean; scheduleId: number; paymentStatus: 'partial' | 'paid'; balanceDue: string }>("reservations.php", "recordInstallmentPayment", payment);
+
+export const getMonthlyPayments = getPaymentSchedules;
+export const recordMonthlyPayment = recordInstallmentPayment;
 
 export const getListingCollaborationData = async () => {
   const response = await axios.get<{ opportunities: ListingOpportunity[]; requests: CollaborationRequest[] }>(`${baseAPI}/listing-collaboration.php`, {

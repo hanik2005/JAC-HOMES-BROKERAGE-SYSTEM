@@ -48,7 +48,7 @@ export default function OverviewPage() {
             {isBrokerRole(page.user.role) && <li><span className="overview-action-number">{pendingReviewCount}</span><div><b>Review new inquiries</b><small>Approve or reject buyer and seller leads.</small></div><Link href="/approvals">Review</Link></li>}
             <li><span className="overview-action-number">{newCount}</span><div><b>Review new buyer leads</b><small>Open a lead and reserve a property when the buyer is ready.</small></div><Link href="/inquiries">Open</Link></li>
             <li><span className="overview-action-number">→</span><div><b>Record a reservation</b><small>Reserve an available property for a buyer.</small></div><Link href="/reservations">Open</Link></li>
-            <li><span className="overview-action-number">₱</span><div><b>Monthly pay</b><small>Open the monthly pay area.</small></div><Link href="/monthly-pay">Open</Link></li>
+            <li><span className="overview-action-number">₱</span><div><b>Payment schedules</b><small>Open contract-based buyer installments.</small></div><Link href="/monthly-pay">Open</Link></li>
           </ul>
         </section>
 

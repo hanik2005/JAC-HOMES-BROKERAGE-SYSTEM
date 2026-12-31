@@ -36,7 +36,7 @@ export default function InquirySummary({ inquiries }: InquirySummaryProps) {
           <i className="pipeline-connector" />
           <div className="pipeline-step"><span>02</span><div><b>Reservation</b><small>{reservedCount} reserved</small></div></div>
           <i className="pipeline-connector" />
-          <div className="pipeline-step"><span>03</span><div><b>Monthly pay</b><small>Payment tracking</small></div></div>
+          <div className="pipeline-step"><span>03</span><div><b>Payment schedules</b><small>Contract installment tracking</small></div></div>
         </div>
       </section>
     </>

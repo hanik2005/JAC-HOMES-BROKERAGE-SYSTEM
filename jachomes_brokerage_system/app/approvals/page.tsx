@@ -54,6 +54,7 @@ export default function ApprovalsPage() {
         </select>
       </label>
       <InquiryList
+        key={approvalFilter}
         activeView="approvals"
         inquiries={filteredInquiries}
         totalCount={page.inquiries.filter((inquiry) => inquiry.approval_status === approvalFilter).length}

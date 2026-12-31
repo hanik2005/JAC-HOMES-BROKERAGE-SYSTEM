@@ -3,24 +3,26 @@
 import { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { isAccountingRole, isBrokerRole, isSalesAgentRole, type InquirySection, type StaffUser } from './brokerage-shared/brokerage-scripts/types';
+import { isAccountingRole, isBrokerRole, isSalesAgentRole, type StaffUser } from './brokerage-shared/brokerage-scripts/types';
+import { masterFileNavigation } from '@/api_func_js/master-files';
 
 type BrokerageSidebarProps = {
-  activeView: InquirySection;
+  activeView: string;
   user: StaffUser;
   onSignOut: () => void;
 };
 
 export default function BrokerageSidebar({ activeView, user, onSignOut }: BrokerageSidebarProps) {
   const accounting = isAccountingRole(user.role);
+  const broker = isBrokerRole(user.role);
   const activeInquiryPage = ['new', 'seller-inquiries', 'approvals', 'collaborations'].includes(activeView);
   const [inquiriesOpen, setInquiriesOpen] = useState(activeInquiryPage);
-  const [masterFilesOpen, setMasterFilesOpen] = useState(false);
-  const inquiryLinks: { id: InquirySection; href: string; label: string }[] = [
+  const [masterFilesOpen, setMasterFilesOpen] = useState(activeView.startsWith('master-files:'));
+  const inquiryLinks: { id: string; href: string; label: string }[] = [
     { id: 'new', href: '/inquiries', label: 'New leads' },
     { id: 'seller-inquiries', href: '/seller-inquiries', label: 'Seller leads' },
     ...(isBrokerRole(user.role) ? [{ id: 'approvals' as const, href: '/approvals', label: 'Broker approvals' }] : []),
-    ...(isSalesAgentRole(user.role) ? [{ id: 'collaborations' as const, href: '/collaborations', label: 'Listing partnerships' }] : []),
+    ...(isSalesAgentRole(user.role) || broker ? [{ id: 'collaborations' as const, href: '/collaborations', label: 'Listing partnerships' }] : []),
   ];
 
   return (
@@ -35,62 +37,83 @@ export default function BrokerageSidebar({ activeView, user, onSignOut }: Broker
         {accounting ? (
           <>
             <Link className={activeView === 'dashboard' ? 'active' : ''} href="/dashboard" aria-current={activeView === 'dashboard' ? 'page' : undefined}>
-              <span className="workspace-nav-icon" aria-hidden="true">âŒ‚</span><span>Dashboard</span>
+              <span className="workspace-nav-icon" aria-hidden="true">⌂</span><span>Dashboard</span>
             </Link>
             <Link className={activeView === 'monthly-pay' ? 'active' : ''} href="/monthly-pay" aria-current={activeView === 'monthly-pay' ? 'page' : undefined}>
-              <span className="workspace-nav-icon" aria-hidden="true">â‚±</span><span>Monthly pay</span>
+              <span className="workspace-nav-icon" aria-hidden="true">₱</span><span>Payment schedules</span>
+            </Link>
+            <Link className={activeView === 'accounts-payable' ? 'active' : ''} href="/accounts-payable" aria-current={activeView === 'accounts-payable' ? 'page' : undefined}>
+              <span className="workspace-nav-icon" aria-hidden="true">⇄</span><span>Accounts payable</span>
             </Link>
           </>
-        ) : <>
-        <Link className={activeView === 'overview' ? 'active' : ''} href="/overview" aria-current={activeView === 'overview' ? 'page' : undefined}>
-          <span className="workspace-nav-icon" aria-hidden="true">⌂</span><span>Overview</span>
-        </Link>
+        ) : (
+          <>
+            <Link className={activeView === 'overview' ? 'active' : ''} href="/overview" aria-current={activeView === 'overview' ? 'page' : undefined}>
+              <span className="workspace-nav-icon" aria-hidden="true">⌂</span><span>Overview</span>
+            </Link>
 
-        <div className={`workspace-nav-group ${activeInquiryPage ? 'active' : ''}`}>
-          <button
-            className={activeInquiryPage ? 'active' : ''}
-            type="button"
-            aria-expanded={inquiriesOpen}
-            aria-controls="brokerage-inquiry-links"
-            onClick={() => setInquiriesOpen((open) => !open)}
-          >
-            <span className="workspace-nav-icon" aria-hidden="true">✉</span><span>Inquiries</span><span className="workspace-nav-chevron" aria-hidden="true">{inquiriesOpen ? '⌃' : '⌄'}</span>
-          </button>
-          {inquiriesOpen && (
-            <div className="workspace-subnav" id="brokerage-inquiry-links">
-              {inquiryLinks.map((item) => (
-                <Link
-                  className={activeView === item.id ? 'active' : ''}
-                  key={item.id}
-                  href={item.href}
-                  aria-current={activeView === item.id ? 'page' : undefined}
-                >
-                  {item.label}
-                </Link>
-              ))}
+            <div className={`workspace-nav-group ${activeInquiryPage ? 'active' : ''}`}>
+              <button
+                className={activeInquiryPage ? 'active' : ''}
+                type="button"
+                aria-expanded={inquiriesOpen}
+                aria-controls="brokerage-inquiry-links"
+                onClick={() => setInquiriesOpen((open) => !open)}
+              >
+                <span className="workspace-nav-icon" aria-hidden="true">✉</span><span>Inquiries</span><span className="workspace-nav-chevron" aria-hidden="true">{inquiriesOpen ? '⌃' : '⌄'}</span>
+              </button>
+              {inquiriesOpen && (
+                <div className="workspace-subnav" id="brokerage-inquiry-links">
+                  {inquiryLinks.map((item) => (
+                    <Link
+                      className={activeView === item.id ? 'active' : ''}
+                      key={item.id}
+                      href={item.href}
+                      aria-current={activeView === item.id ? 'page' : undefined}
+                    >
+                      {item.label}
+                    </Link>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
-        </div>
 
-        <Link className={activeView === 'reservations' ? 'active' : ''} href="/reservations" aria-current={activeView === 'reservations' ? 'page' : undefined}>
-          <span className="workspace-nav-icon" aria-hidden="true">▣</span><span>Reservations</span>
-        </Link>
-        <Link className={activeView === 'monthly-pay' ? 'active' : ''} href="/monthly-pay" aria-current={activeView === 'monthly-pay' ? 'page' : undefined}>
-          <span className="workspace-nav-icon" aria-hidden="true">₱</span><span>Monthly pay</span>
-        </Link>
+            <Link className={activeView === 'reservations' ? 'active' : ''} href="/reservations" aria-current={activeView === 'reservations' ? 'page' : undefined}>
+              <span className="workspace-nav-icon" aria-hidden="true">▣</span><span>Reservations</span>
+            </Link>
+            <Link className={activeView === 'monthly-pay' ? 'active' : ''} href="/monthly-pay" aria-current={activeView === 'monthly-pay' ? 'page' : undefined}>
+              <span className="workspace-nav-icon" aria-hidden="true">₱</span><span>Payment schedules</span>
+            </Link>
 
-        <div className="workspace-nav-group">
-          <button
-            type="button"
-            aria-expanded={masterFilesOpen}
-            aria-controls="brokerage-master-files"
-            onClick={() => setMasterFilesOpen((open) => !open)}
-          >
-            <span className="workspace-nav-icon" aria-hidden="true">▤</span><span>Master files</span><span className="workspace-nav-chevron" aria-hidden="true">{masterFilesOpen ? '⌃' : '⌄'}</span>
-          </button>
-          {masterFilesOpen && <div className="workspace-subnav workspace-subnav-empty" id="brokerage-master-files">No master files yet.</div>}
-        </div>
-        </>}
+            {broker && (
+              <div className={`workspace-nav-group ${activeView.startsWith('master-files:') ? 'active' : ''}`}>
+                <button
+                  className={activeView.startsWith('master-files:') ? 'active' : ''}
+                  type="button"
+                  aria-expanded={masterFilesOpen}
+                  aria-controls="brokerage-master-files"
+                  onClick={() => setMasterFilesOpen((open) => !open)}
+                >
+                  <span className="workspace-nav-icon" aria-hidden="true">▤</span><span>Master files</span><span className="workspace-nav-chevron" aria-hidden="true">{masterFilesOpen ? '⌃' : '⌄'}</span>
+                </button>
+                {masterFilesOpen && (
+                  <div className="workspace-subnav" id="brokerage-master-files">
+                    {masterFileNavigation.map((item) => (
+                      <Link
+                        key={item.key}
+                        className={activeView === `master-files:${item.key}` ? 'active' : ''}
+                        href={item.href}
+                        aria-current={activeView === `master-files:${item.key}` ? 'page' : undefined}
+                      >
+                        {item.label}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </>
+        )}
       </nav>
 
       <div className="workspace-account">

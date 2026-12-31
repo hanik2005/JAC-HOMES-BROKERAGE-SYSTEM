@@ -87,9 +87,11 @@ class Reservation
                     r.remarks,
                     r.contract_type,
                     r.contract_price,
-                    r.monthly_installment_amount,
+                    r.installment_amount,
                     r.installment_count,
                     r.first_payment_due_date,
+                    r.payment_frequency,
+                    r.second_monthly_payment_day,
                     b.buyer_name,
                     b.email,
                     b.phone_number,
@@ -137,8 +139,10 @@ class Reservation
                     s.installment_number,
                     s.due_date,
                     s.amount,
+                    s.amount_paid,
+                    (s.amount - s.amount_paid) AS balance_due,
                     CASE
-                        WHEN s.payment_status = 'pending' AND s.due_date < CURRENT_DATE THEN 'overdue'
+                        WHEN s.payment_status IN ('pending', 'partial') AND s.due_date < CURRENT_DATE THEN 'overdue'
                         ELSE s.payment_status
                     END AS payment_status,
                     s.paid_date,
@@ -153,7 +157,9 @@ class Reservation
                     p.property_title,
                     r.contract_type,
                     r.contract_price,
-                    r.monthly_installment_amount,
+                    r.installment_amount,
+                    r.payment_frequency,
+                    r.second_monthly_payment_day,
                     r.installment_count,
                     TRIM(CONCAT_WS(' ', au.first_name, NULLIF(au.middle_name, ''), au.last_name)) AS assigned_agent_name,
                     CASE WHEN pu.user_id IS NULL THEN NULL ELSE TRIM(CONCAT_WS(' ', pu.first_name, NULLIF(pu.middle_name, ''), pu.last_name)) END AS paid_by_name
@@ -186,47 +192,137 @@ class Reservation
         }
 
         $scheduleId = filter_var($json['scheduleId'] ?? null, FILTER_VALIDATE_INT);
+        $amountReceivedValue = trim((string) ($json['amountReceived'] ?? ''));
         $paidDate = trim((string) ($json['paidDate'] ?? date('Y-m-d')));
         $reference = trim((string) ($json['paymentReference'] ?? ''));
         $notes = trim((string) ($json['paymentNotes'] ?? ''));
         $parsedPaidDate = DateTime::createFromFormat('!Y-m-d', $paidDate);
-        if (!$scheduleId || !$parsedPaidDate || $parsedPaidDate->format('Y-m-d') !== $paidDate) {
-            jsonError('Choose a valid installment and payment date.', 422);
+        if (!$scheduleId || !$parsedPaidDate || $parsedPaidDate->format('Y-m-d') !== $paidDate
+            || $amountReceivedValue === '' || !is_numeric($amountReceivedValue)
+            || (float) $amountReceivedValue <= 0 || (float) $amountReceivedValue > 999999999999.99) {
+            jsonError('Choose a valid installment, amount received, and payment date.', 422);
         }
         if (strlen($reference) > 100 || strlen($notes) > 1000) {
             jsonError('Keep the payment reference under 100 characters and notes under 1,000 characters.', 422);
         }
 
-        $stmt = $conn->prepare(
-            "UPDATE public.reservation_payment_schedule
-             SET payment_status = 'paid',
-                 paid_date = :paidDate,
-                 payment_reference = :paymentReference,
-                 payment_notes = :paymentNotes,
-                 paid_by_user_id = :paidBy,
-                 paid_at = CURRENT_TIMESTAMP
-             WHERE schedule_id = :scheduleId
-               AND payment_status = 'pending'
-             RETURNING schedule_id"
-        );
-        $stmt->bindValue(':paidDate', $paidDate);
-        if ($reference === '') {
-            $stmt->bindValue(':paymentReference', null, PDO::PARAM_NULL);
-        } else {
-            $stmt->bindValue(':paymentReference', $reference);
+        $receivedCents = (int) round((float) $amountReceivedValue * 100);
+        if ($receivedCents < 1) {
+            jsonError('The received amount must be at least PHP 0.01.', 422);
         }
-        if ($notes === '') {
-            $stmt->bindValue(':paymentNotes', null, PDO::PARAM_NULL);
-        } else {
-            $stmt->bindValue(':paymentNotes', $notes);
+
+        try {
+            $conn->beginTransaction();
+            $scheduleStmt = $conn->prepare(
+                "SELECT amount, amount_paid, payment_status
+                 FROM public.reservation_payment_schedule
+                 WHERE schedule_id = :scheduleId
+                 FOR UPDATE"
+            );
+            $scheduleStmt->bindValue(':scheduleId', $scheduleId, PDO::PARAM_INT);
+            $scheduleStmt->execute();
+            $schedule = $scheduleStmt->fetch(PDO::FETCH_ASSOC);
+            if (!$schedule || $schedule['payment_status'] === 'paid') {
+                throw new DomainException('That installment is already paid or no longer exists. Refresh the schedule.');
+            }
+
+            $dueCents = (int) round((float) $schedule['amount'] * 100);
+            $paidCents = (int) round((float) $schedule['amount_paid'] * 100);
+            $newPaidCents = $paidCents + $receivedCents;
+            if ($newPaidCents > $dueCents) {
+                throw new DomainException('The received amount is more than the remaining installment balance.');
+            }
+            $newStatus = $newPaidCents === $dueCents ? 'paid' : 'partial';
+            $newPaidAmount = number_format($newPaidCents / 100, 2, '.', '');
+            $receivedAmount = number_format($receivedCents / 100, 2, '.', '');
+
+            $receiptStmt = $conn->prepare(
+                "INSERT INTO public.reservation_payment_receipt
+                    (schedule_id, amount_received, paid_date, payment_reference, payment_notes, paid_by_user_id)
+                 VALUES (:scheduleId, :amountReceived, :paidDate, :paymentReference, :paymentNotes, :paidBy)"
+            );
+            $receiptStmt->bindValue(':scheduleId', $scheduleId, PDO::PARAM_INT);
+            $receiptStmt->bindValue(':amountReceived', $receivedAmount);
+            $receiptStmt->bindValue(':paidDate', $paidDate);
+            $receiptStmt->bindValue(':paymentReference', $reference === '' ? null : $reference, $reference === '' ? PDO::PARAM_NULL : PDO::PARAM_STR);
+            $receiptStmt->bindValue(':paymentNotes', $notes === '' ? null : $notes, $notes === '' ? PDO::PARAM_NULL : PDO::PARAM_STR);
+            $receiptStmt->bindValue(':paidBy', (int) $_SESSION['user_id'], PDO::PARAM_INT);
+            $receiptStmt->execute();
+
+            $updateStmt = $conn->prepare(
+                "UPDATE public.reservation_payment_schedule
+                 SET amount_paid = :amountPaid,
+                     payment_status = :paymentStatus,
+                     paid_date = :paidDate,
+                     payment_reference = :paymentReference,
+                     payment_notes = :paymentNotes,
+                     paid_by_user_id = :paidBy,
+                     paid_at = CURRENT_TIMESTAMP
+                 WHERE schedule_id = :scheduleId"
+            );
+            $updateStmt->bindValue(':amountPaid', $newPaidAmount);
+            $updateStmt->bindValue(':paymentStatus', $newStatus);
+            $updateStmt->bindValue(':paidDate', $paidDate);
+            $updateStmt->bindValue(':paymentReference', $reference === '' ? null : $reference, $reference === '' ? PDO::PARAM_NULL : PDO::PARAM_STR);
+            $updateStmt->bindValue(':paymentNotes', $notes === '' ? null : $notes, $notes === '' ? PDO::PARAM_NULL : PDO::PARAM_STR);
+            $updateStmt->bindValue(':paidBy', (int) $_SESSION['user_id'], PDO::PARAM_INT);
+            $updateStmt->bindValue(':scheduleId', $scheduleId, PDO::PARAM_INT);
+            $updateStmt->execute();
+            $conn->commit();
+            return json_encode(['success' => true, 'scheduleId' => $scheduleId, 'paymentStatus' => $newStatus, 'balanceDue' => number_format(($dueCents - $newPaidCents) / 100, 2, '.', '')]);
+        } catch (DomainException $e) {
+            if ($conn->inTransaction()) {
+                $conn->rollBack();
+            }
+            jsonError($e->getMessage(), 409);
+        } catch (Throwable $e) {
+            if ($conn->inTransaction()) {
+                $conn->rollBack();
+            }
+            throw $e;
         }
-        $stmt->bindValue(':paidBy', (int) $_SESSION['user_id'], PDO::PARAM_INT);
-        $stmt->bindValue(':scheduleId', $scheduleId, PDO::PARAM_INT);
-        $stmt->execute();
-        if (!$stmt->fetchColumn()) {
-            jsonError('That installment is already paid or no longer exists. Refresh the schedule.', 409);
+    }
+
+    function buildInstallmentDueDates($firstPaymentDueDateValue, $frequency, $installmentCount, $secondMonthlyPaymentDay = null)
+    {
+        $firstDate = new DateTimeImmutable($firstPaymentDueDateValue);
+        $dates = [$firstDate];
+        if ($frequency === 'weekly' || $frequency === 'biweekly') {
+            $step = $frequency === 'weekly' ? 7 : 14;
+            while (count($dates) < $installmentCount) {
+                $dates[] = $dates[count($dates) - 1]->modify('+' . $step . ' days');
+            }
+            return $dates;
         }
-        return json_encode(['success' => true, 'scheduleId' => $scheduleId]);
+
+        $primaryDay = (int) $firstDate->format('j');
+        $maxMonths = $installmentCount + 12;
+        for ($monthOffset = 0; count($dates) < $installmentCount && $monthOffset < $maxMonths; $monthOffset++) {
+            $monthStart = $firstDate->modify('first day of this month')->modify('+' . $monthOffset . ' months');
+            $year = (int) $monthStart->format('Y');
+            $month = (int) $monthStart->format('n');
+            $lastDay = (int) $monthStart->format('t');
+            $days = $frequency === 'twice_monthly'
+                ? [$primaryDay, (int) $secondMonthlyPaymentDay]
+                : [$primaryDay];
+            $candidates = [];
+            foreach (array_unique($days) as $day) {
+                $candidates[] = $monthStart->setDate($year, $month, min((int) $day, $lastDay));
+            }
+            usort($candidates, static fn(DateTimeImmutable $a, DateTimeImmutable $b) => $a <=> $b);
+            foreach ($candidates as $candidate) {
+                if ($candidate > $dates[count($dates) - 1]) {
+                    $dates[] = $candidate;
+                    if (count($dates) >= $installmentCount) {
+                        break;
+                    }
+                }
+            }
+        }
+        if (count($dates) !== $installmentCount) {
+            throw new DomainException('Could not build all installment dates from these contract terms.');
+        }
+        return $dates;
     }
 
     function createReservation($json)
@@ -257,9 +353,11 @@ class Reservation
         $remarks = trim((string) ($json['remarks'] ?? ''));
         $contractType = strtolower(trim((string) ($json['contractType'] ?? '')));
         $contractPriceValue = trim((string) ($json['contractPrice'] ?? ''));
-        $monthlyPaymentValue = trim((string) ($json['monthlyPaymentAmount'] ?? ''));
+        $installmentAmountValue = trim((string) ($json['installmentAmount'] ?? $json['monthlyPaymentAmount'] ?? ''));
         $installmentCountValue = trim((string) ($json['installmentCount'] ?? ''));
         $firstPaymentDueDateValue = trim((string) ($json['firstPaymentDueDate'] ?? ''));
+        $paymentFrequency = strtolower(trim((string) ($json['paymentFrequency'] ?? 'monthly')));
+        $secondMonthlyPaymentDayValue = trim((string) ($json['secondMonthlyPaymentDay'] ?? ''));
 
         if ($inquiryValue !== '' && $inquiryValue !== null && !$inquiryId) {
             jsonError('Choose a valid buyer lead.', 422);
@@ -287,14 +385,31 @@ class Reservation
             && (!is_numeric($contractPriceValue) || (float) $contractPriceValue <= 0 || (float) $contractPriceValue > 999999999999.99)) {
             jsonError('Enter a valid contract price greater than zero.', 422);
         }
-        $hasMonthlySchedule = $monthlyPaymentValue !== '' || $installmentCountValue !== '' || $firstPaymentDueDateValue !== '';
-        if ($hasMonthlySchedule) {
+        $hasInstallmentSchedule = $installmentAmountValue !== '' || $installmentCountValue !== '' || $firstPaymentDueDateValue !== '';
+        $secondMonthlyPaymentDay = null;
+        if ($hasInstallmentSchedule) {
             $firstPaymentDate = DateTime::createFromFormat('!Y-m-d', $firstPaymentDueDateValue);
-            if ($monthlyPaymentValue === '' || !is_numeric($monthlyPaymentValue)
-                || (float) $monthlyPaymentValue <= 0 || (float) $monthlyPaymentValue > 999999999999.99
+            if ($installmentAmountValue === '' || !is_numeric($installmentAmountValue)
+                || (float) $installmentAmountValue <= 0 || (float) $installmentAmountValue > 999999999999.99
                 || !ctype_digit($installmentCountValue) || (int) $installmentCountValue < 1 || (int) $installmentCountValue > 600
-                || !$firstPaymentDate || $firstPaymentDate->format('Y-m-d') !== $firstPaymentDueDateValue) {
-                jsonError('For monthly installments, enter a monthly amount, 1 to 600 payments, and a valid first due date. Leave all three blank if the contract terms are not finalized.', 422);
+                || !$firstPaymentDate || $firstPaymentDate->format('Y-m-d') !== $firstPaymentDueDateValue
+                || !in_array($paymentFrequency, ['weekly', 'biweekly', 'twice_monthly', 'monthly'], true)) {
+                jsonError('For contract installments, enter an amount, 1 to 600 installments, a supported frequency, and a valid first due date. Leave the installment fields blank if contract terms are not finalized.', 422);
+            }
+            if ($paymentFrequency === 'twice_monthly') {
+                if (!ctype_digit($secondMonthlyPaymentDayValue)
+                    || (int) $secondMonthlyPaymentDayValue < 1 || (int) $secondMonthlyPaymentDayValue > 31
+                    || (int) $secondMonthlyPaymentDayValue === (int) $firstPaymentDate->format('j')) {
+                    jsonError('For twice-monthly installments, enter a second due day from 1 to 31 that differs from the first due day.', 422);
+                }
+                $secondMonthlyPaymentDay = (int) $secondMonthlyPaymentDayValue;
+            } elseif ($secondMonthlyPaymentDayValue !== '') {
+                jsonError('A second monthly due day is only used for a twice-monthly payment schedule.', 422);
+            }
+        } else {
+            $paymentFrequency = '';
+            if ($secondMonthlyPaymentDayValue !== '') {
+                jsonError('Add installment amount, count, and first due date before choosing a second due day.', 422);
             }
         }
 
@@ -392,9 +507,11 @@ class Reservation
             $reservationStmt = $conn->prepare(
                 "INSERT INTO public.property_reservation
                     (buyer_id, property_id, agent_id, reservation_amount, expiry_date, reservation_status, remarks,
-                     contract_type, contract_price, monthly_installment_amount, installment_count, first_payment_due_date)
+                     contract_type, contract_price, installment_amount, installment_count, first_payment_due_date,
+                     payment_frequency, second_monthly_payment_day)
                  VALUES (:buyerId, :propertyId, :agentId, :amount, :expiryDate, 'pending', :remarks,
-                         :contractType, :contractPrice, :monthlyPaymentAmount, :installmentCount, :firstPaymentDueDate)"
+                         :contractType, :contractPrice, :installmentAmount, :installmentCount, :firstPaymentDueDate,
+                         :paymentFrequency, :secondMonthlyPaymentDay)"
             );
             $reservationStmt->bindValue(':buyerId', $buyerId, PDO::PARAM_INT);
             $reservationStmt->bindValue(':propertyId', $propertyId, PDO::PARAM_INT);
@@ -420,39 +537,40 @@ class Reservation
             } else {
                 $reservationStmt->bindValue(':contractPrice', $contractPriceValue);
             }
-            if ($hasMonthlySchedule) {
-                $reservationStmt->bindValue(':monthlyPaymentAmount', $monthlyPaymentValue);
+            if ($hasInstallmentSchedule) {
+                $reservationStmt->bindValue(':installmentAmount', number_format((float) $installmentAmountValue, 2, '.', ''));
                 $reservationStmt->bindValue(':installmentCount', (int) $installmentCountValue, PDO::PARAM_INT);
                 $reservationStmt->bindValue(':firstPaymentDueDate', $firstPaymentDueDateValue);
+                $reservationStmt->bindValue(':paymentFrequency', $paymentFrequency);
+                $reservationStmt->bindValue(':secondMonthlyPaymentDay', $secondMonthlyPaymentDay, $secondMonthlyPaymentDay === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
             } else {
-                $reservationStmt->bindValue(':monthlyPaymentAmount', null, PDO::PARAM_NULL);
+                $reservationStmt->bindValue(':installmentAmount', null, PDO::PARAM_NULL);
                 $reservationStmt->bindValue(':installmentCount', null, PDO::PARAM_NULL);
                 $reservationStmt->bindValue(':firstPaymentDueDate', null, PDO::PARAM_NULL);
+                $reservationStmt->bindValue(':paymentFrequency', null, PDO::PARAM_NULL);
+                $reservationStmt->bindValue(':secondMonthlyPaymentDay', null, PDO::PARAM_NULL);
             }
             $reservationStmt->execute();
             $reservationId = (int) $conn->lastInsertId('public.property_reservation_reservation_id_seq');
 
-            if ($hasMonthlySchedule) {
+            if ($hasInstallmentSchedule) {
                 $scheduleStmt = $conn->prepare(
                     "INSERT INTO public.reservation_payment_schedule
                         (reservation_id, installment_number, due_date, amount)
                      VALUES (:reservationId, :installmentNumber, :dueDate, :amount)"
                 );
-                $startDate = new DateTimeImmutable($firstPaymentDueDateValue);
-                $startYear = (int) $startDate->format('Y');
-                $startMonth = (int) $startDate->format('n');
-                $startDay = (int) $startDate->format('j');
                 $installmentCount = (int) $installmentCountValue;
-                for ($installmentNumber = 1; $installmentNumber <= $installmentCount; $installmentNumber++) {
-                    $monthIndex = ($startMonth - 1) + ($installmentNumber - 1);
-                    $dueYear = $startYear + intdiv($monthIndex, 12);
-                    $dueMonth = ($monthIndex % 12) + 1;
-                    $dueDay = min($startDay, cal_days_in_month(CAL_GREGORIAN, $dueMonth, $dueYear));
-                    $dueDate = sprintf('%04d-%02d-%02d', $dueYear, $dueMonth, $dueDay);
+                $dueDates = $this->buildInstallmentDueDates(
+                    $firstPaymentDueDateValue,
+                    $paymentFrequency,
+                    $installmentCount,
+                    $secondMonthlyPaymentDay
+                );
+                foreach ($dueDates as $index => $dueDate) {
                     $scheduleStmt->bindValue(':reservationId', $reservationId, PDO::PARAM_INT);
-                    $scheduleStmt->bindValue(':installmentNumber', $installmentNumber, PDO::PARAM_INT);
-                    $scheduleStmt->bindValue(':dueDate', $dueDate);
-                    $scheduleStmt->bindValue(':amount', $monthlyPaymentValue);
+                    $scheduleStmt->bindValue(':installmentNumber', $index + 1, PDO::PARAM_INT);
+                    $scheduleStmt->bindValue(':dueDate', $dueDate->format('Y-m-d'));
+                    $scheduleStmt->bindValue(':amount', number_format((float) $installmentAmountValue, 2, '.', ''));
                     $scheduleStmt->execute();
                 }
             }
@@ -530,15 +648,16 @@ switch ($operation) {
             jsonError('Reservations are temporarily unavailable.', 500);
         }
         break;
+    case 'getPaymentSchedules':
     case 'getMonthlyPayments':
         if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
-            jsonError('Use GET to load monthly payments.', 405);
+            jsonError('Use GET to load payment schedules.', 405);
         }
         try {
             echo $reservation->getMonthlyPayments();
         } catch (Throwable $e) {
-            error_log('JAC Homes monthly payment API error: ' . $e->getMessage());
-            jsonError('Monthly payment records are temporarily unavailable.', 500);
+            error_log('JAC Homes payment schedule API error: ' . $e->getMessage());
+            jsonError('Payment schedule records are temporarily unavailable.', 500);
         }
         break;
     case 'getReservationAgents':
@@ -559,16 +678,17 @@ switch ($operation) {
         requireTrustedOrigin();
         echo $reservation->createReservation(requestJson());
         break;
+    case 'recordInstallmentPayment':
     case 'recordMonthlyPayment':
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-            jsonError('Use POST to record a monthly payment.', 405);
+            jsonError('Use POST to record an installment payment.', 405);
         }
         requireTrustedOrigin();
         try {
             echo $reservation->recordMonthlyPayment(requestJson());
         } catch (Throwable $e) {
-            error_log('JAC Homes payment record API error: ' . $e->getMessage());
-            jsonError('The payment could not be recorded. Refresh and try again.', 500);
+            error_log('JAC Homes installment payment API error: ' . $e->getMessage());
+            jsonError('The installment payment could not be recorded. Refresh and try again.', 500);
         }
         break;
     default:
